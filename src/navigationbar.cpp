@@ -105,7 +105,7 @@ void NavigationBarItem::mousePressEvent(QMouseEvent* event)
     {
         // Shift (or on macOS Alt+Ctrl) → open in new window
         if (QApplication::keyboardModifiers() & Qt::ShiftModifier
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
             ||
             (
                 QApplication::keyboardModifiers() & Qt::AltModifier
