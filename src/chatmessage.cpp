@@ -1199,12 +1199,14 @@ void ChatMessageContent::positionBottom()
 
     auto cr=contentsRect();
 
-    // MIRRORED for a right-aligned transparent bubble: the row goes to the bubble's LEFT edge and
-    // the content to its right (sectionAlignment() does the content half). The width the bubble
-    // reserves for this row is invisible without a background behind it, so leaving it on the
-    // right would push a sent image/emoji that much off the margin every other sent message lines
-    // up against -- see sectionAlignment()'s own doc comment.
-    const bool mirrored=isBubbleTransparent() && isRightAligned();
+    // MIRRORED for a right-aligned transparent bubble with an INLINE row (a sent emoji): the row
+    // goes to the bubble's LEFT edge and the content to its right (sectionAlignment() does the
+    // content half). The width the bubble reserves beside the content for this row is invisible
+    // without a background behind it, so leaving it on the right would push the emoji that much
+    // off the margin every other sent message lines up against -- see sectionAlignment()'s own
+    // doc comment. In ROW mode (a sent caption-less image) nothing is reserved beside the content,
+    // so the row stays right-aligned as in any other bubble.
+    const bool mirrored=isBubbleTransparent() && isRightAligned() && isBottomInline();
 
     // Otherwise right-aligned against the bubble in BOTH modes -- in row mode that reproduces
     // exactly what the old full-width row looked like (its own internal leading stretch pushed
@@ -1373,10 +1375,10 @@ void ChatMessageContent::setRight(bool enable)
     // side flip must actually re-match the stylesheet.
     Style::setStyleProperty(this,"right",enable);
 
-    // A transparent bubble mirrors BOTH its content and its bottom row on this flag -- see
-    // sectionAlignment(). No-ops for an ordinary opaque bubble (sectionAlignment() is
-    // Qt::AlignLeft either way, and positionBottom() right-aligns the row either way), so this
-    // costs nothing on the overwhelmingly common path.
+    // A transparent bubble aligns its content on this flag (see sectionAlignment()) and mirrors an
+    // inline bottom row (see positionBottom()). No-ops for an ordinary opaque bubble
+    // (sectionAlignment() is Qt::AlignLeft either way, and positionBottom() right-aligns the row
+    // either way), so this costs nothing on the overwhelmingly common path.
     applySectionAlignment();
     positionBottom();
 }

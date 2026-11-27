@@ -226,7 +226,9 @@ class UISE_DESKTOP_EXPORT ChatMessageContent : public AbstractChatMessageContent
          * message a left-aligned content would appear to float away from the margin every other
          * message lines up against, with a blank gap where the chip will be. Flipping
          * both the content and the chip puts that gap on the INSIDE of the conversation, where it
-         * reads as ordinary spacing.
+         * reads as ordinary spacing. The chip is flipped only when it is inline: on its own row
+         * below the content it stays right-aligned (see positionBottom()), under content that
+         * this alignment also keeps at the right edge.
          *
          * Only ever affects body(): a transparent bubble by definition has no header/reply/comment
          * and an empty, hidden reactions row (see updateBubbleTransparency()).
