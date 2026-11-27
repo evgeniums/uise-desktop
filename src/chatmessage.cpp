@@ -362,12 +362,53 @@ void AbstractChatMessageContent::updateBubbleWidth(int forMaxWidthIn)
     m_commentWidthHint=(comment()!=nullptr) ? comment()->bubbleWidthHint(forMaxWidth) : 0;
     m_commentWidthHintValid=true;
 
+    // Width hints of every other content section, measured BEFORE reactions(): the reaction
+    // chips must not widen the bubble past this content (see ChatMessageReactions::
+    // bubbleWidthHint()), so reactions() needs it up front. bottom() is left out -- its width
+    // depends on the inline decision, which depends on the reactions -- and is measured in the
+    // section loop below as before. The header/reply hints are plain measurements, so taking them
+    // earlier than the loop does not change them.
+    std::vector<int> sectionHints(m_sections.size(),-1);
+    int contentWidthHint=0;
+    for (size_t i=0; i<m_sections.size(); ++i)
+    {
+        auto* section=m_sections[i];
+        if (section==static_cast<ChatMessageContentSection*>(reactions())
+            || section==static_cast<ChatMessageContentSection*>(bottom()))
+        {
+            continue;
+        }
+        int hint;
+        if (section==static_cast<ChatMessageContentSection*>(body()))
+        {
+            hint=m_bodyWidthHint;
+        }
+        else if (section==static_cast<ChatMessageContentSection*>(comment()))
+        {
+            hint=m_commentWidthHint;
+        }
+        else
+        {
+            hint=section->bubbleWidthHint(forMaxWidth);
+        }
+        sectionHints[i]=hint;
+        contentWidthHint=std::max(contentWidthHint,hint);
+    }
+
     // Same memoization for reactions() -- mandatory, not just an optimization: trailingSection()
     // prefers a non-empty reactions() over comment()/body(), so evaluateInlineBottom() (next)
     // needs THIS pass' bubbleWidthHint() call to have already run on it, exactly like comment()
     // above.
     m_reactionsWidthHintForMaxWidth=forMaxWidth;
-    m_reactionsWidthHint=(reactions()!=nullptr) ? reactions()->bubbleWidthHint(forMaxWidth) : 0;
+    if (reactions()!=nullptr)
+    {
+        reactions()->setContentWidthHint(contentWidthHint);
+        m_reactionsWidthHint=reactions()->bubbleWidthHint(forMaxWidth);
+    }
+    else
+    {
+        m_reactionsWidthHint=0;
+    }
     m_reactionsWidthHintValid=true;
 
     // Decide whether the bottom row can be tucked into the trailing space of the last text line
@@ -378,18 +419,15 @@ void AbstractChatMessageContent::updateBubbleWidth(int forMaxWidthIn)
     evaluateInlineBottom(forMaxWidth);
 
     int widthHint=0;
-    for (auto& section : m_sections)
+    for (size_t i=0; i<m_sections.size(); ++i)
     {
-        // Reuse the memos just populated above instead of calling bubbleWidthHint() on body()/
-        // comment() a second time in the same pass.
+        auto* section=m_sections[i];
+        // Reuse the hints already measured above instead of calling bubbleWidthHint() a second
+        // time in the same pass.
         int sectionWidthHint;
-        if (section==static_cast<ChatMessageContentSection*>(body()))
+        if (sectionHints[i]>=0)
         {
-            sectionWidthHint=m_bodyWidthHint;
-        }
-        else if (section==static_cast<ChatMessageContentSection*>(comment()))
-        {
-            sectionWidthHint=m_commentWidthHint;
+            sectionWidthHint=sectionHints[i];
         }
         else if (section==static_cast<ChatMessageContentSection*>(reactions()))
         {

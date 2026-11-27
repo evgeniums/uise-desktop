@@ -688,6 +688,21 @@ class UISE_DESKTOP_EXPORT AbstractChatMessageReactions : public ChatMessageConte
         //! while the message is in multi-select mode.
         virtual void setInteractive(bool /*enable*/) {}
 
+        //! Widest width hint among the bubble's other content sections (sender header, forward
+        //! header, reply, body, comment -- not the bottom row), set by
+        //! AbstractChatMessageContent::updateBubbleWidth() right before it calls
+        //! bubbleWidthHint(). An implementation uses it to avoid widening the bubble past its
+        //! content -- see ChatMessageReactions::bubbleWidthHint().
+        void setContentWidthHint(int value) noexcept
+        {
+            m_contentWidthHint=value;
+        }
+
+        int contentWidthHint() const noexcept
+        {
+            return m_contentWidthHint;
+        }
+
     signals:
 
         //! A chip for a reaction the current user does/does not already have was clicked -- see
@@ -699,6 +714,10 @@ class UISE_DESKTOP_EXPORT AbstractChatMessageReactions : public ChatMessageConte
         //! who-reacted-with-what list (task-chat-message-reactions.md's "who-when-read submenu").
         //! `chipGlobalRect` is the chip's rect in global coordinates, to anchor that list at.
         void moreRequested(const QRect& chipGlobalRect);
+
+    private:
+
+        int m_contentWidthHint=0;
 };
 
 class UISE_DESKTOP_EXPORT AbstractChatMessageBottom : public ChatMessageContentSection

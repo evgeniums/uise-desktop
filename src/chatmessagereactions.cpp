@@ -588,6 +588,17 @@ void ChatMessageReactionsRow::setMaxRows(int value)
 
 //--------------------------------------------------------------------------
 
+void ChatMessageReactionsRow::setMaxChipsPerRow(int value)
+{
+    if (m_maxChipsPerRow==value) return;
+    m_maxChipsPerRow=value;
+    // Only a capped pack (see packForWidth()) reads this, and only a hosting bubble asks for one
+    // -- the next negotiation pass picks the new value up.
+    m_packedForWidth=-1;
+}
+
+//--------------------------------------------------------------------------
+
 void ChatMessageReactionsRow::setMaxAvatarChipTypes(int value)
 {
     if (m_maxAvatarChipTypes==value) return;
@@ -657,39 +668,27 @@ void ChatMessageReactionsRow::setTailGap(int value)
 
 //--------------------------------------------------------------------------
 
-int ChatMessageReactionsRow::packForWidth(int maxWidth, int reservedTailWidth)
+std::vector<QSize> ChatMessageReactionsRow::chipSizes() const
 {
-    auto dpr=devicePixelRatioF();
-
-    // Memoized against everything the packing actually depends on -- a repeat call at the exact
-    // same width/reservation/reactions/DPR is a no-op, mirroring ChatMessageImages' own
-    // lastLayoutForMaxWidth/lastLayoutDpr pin (see chatmessagereactions.hpp's own comment).
-    if (m_packedForWidth==maxWidth && m_packedReservedTailWidth==reservedTailWidth
-        && m_packedReactionsRevision==m_reactionsRevision && m_packedDpr==dpr)
-    {
-        return m_packedSize.width();
-    }
-
-    m_packedForWidth=maxWidth;
-    m_packedReservedTailWidth=reservedTailWidth;
-    m_packedReactionsRevision=m_reactionsRevision;
-    m_packedDpr=dpr;
-
-    auto contentWidth=maxWidth-horizontalTotalMargin(this);
-
-    // An "..." overflow chip past either limit reuses the spare slot ensureChipCount() always
-    // keeps around instead of growing the pool.
-    bool countOverflow=m_maxVisibleChips>0 && static_cast<int>(m_reactions.size())>m_maxVisibleChips;
-
     std::vector<QSize> sizes;
     sizes.reserve(m_reactions.size());
     for (size_t i=0; i<m_reactions.size(); ++i)
     {
         sizes.push_back(m_chips[i]->sizeHint());
     }
+    return sizes;
+}
+
+//--------------------------------------------------------------------------
+
+FlowPackOptions ChatMessageReactionsRow::packOptions(int maxWidth, int reservedTailWidth, bool capChipsPerRow)
+{
+    // An "..." overflow chip past either limit reuses the spare slot ensureChipCount() always
+    // keeps around instead of growing the pool.
+    bool countOverflow=m_maxVisibleChips>0 && static_cast<int>(m_reactions.size())>m_maxVisibleChips;
 
     FlowPackOptions options;
-    options.maxWidth=contentWidth;
+    options.maxWidth=maxWidth-horizontalTotalMargin(this);
     options.hSpacing=m_chipSpacing;
     options.vSpacing=m_rowSpacing;
     // tailGap is EXTRA room on top of a genuine reservation, not a reservation of its own -- see
@@ -715,8 +714,44 @@ int ChatMessageReactionsRow::packForWidth(int maxWidth, int reservedTailWidth)
         m_chips.back()->setEllipsis(true);
         options.tailItemWidth=m_chips.back()->sizeHint().width();
     }
+    if (capChipsPerRow)
+    {
+        options.maxItemsPerRow=m_maxChipsPerRow;
+    }
+    return options;
+}
 
-    auto result=flowPack(sizes,options);
+//--------------------------------------------------------------------------
+
+int ChatMessageReactionsRow::cappedWidth(int maxWidth)
+{
+    auto result=flowPack(chipSizes(),packOptions(maxWidth,0,true));
+    return result.totalSize.width()+horizontalTotalMargin(this);
+}
+
+//--------------------------------------------------------------------------
+
+int ChatMessageReactionsRow::packForWidth(int maxWidth, int reservedTailWidth, bool capChipsPerRow)
+{
+    auto dpr=devicePixelRatioF();
+
+    // Memoized against everything the packing actually depends on -- a repeat call at the exact
+    // same width/reservation/cap/reactions/DPR is a no-op, mirroring ChatMessageImages' own
+    // lastLayoutForMaxWidth/lastLayoutDpr pin (see chatmessagereactions.hpp's own comment).
+    if (m_packedForWidth==maxWidth && m_packedReservedTailWidth==reservedTailWidth
+        && m_packedCapChipsPerRow==capChipsPerRow
+        && m_packedReactionsRevision==m_reactionsRevision && m_packedDpr==dpr)
+    {
+        return m_packedSize.width();
+    }
+
+    m_packedForWidth=maxWidth;
+    m_packedReservedTailWidth=reservedTailWidth;
+    m_packedCapChipsPerRow=capChipsPerRow;
+    m_packedReactionsRevision=m_reactionsRevision;
+    m_packedDpr=dpr;
+
+    auto result=flowPack(chipSizes(),packOptions(maxWidth,reservedTailWidth,capChipsPerRow));
 
     // When truncated (by either limit), the LAST entry of result.rects is the tail (ellipsis)
     // item's rect, NOT a real reaction's -- see flowPack()'s own contract -- so only the entries
@@ -852,25 +887,43 @@ void ChatMessageReactions::setInteractive(bool enable)
 
 int ChatMessageReactions::bubbleWidthHint(int forMaxWidth)
 {
+    // The chips must not widen the bubble past the rest of the content, unless that content is
+    // narrower than a row of maxChipsPerRow() chips -- then the bubble may widen to fit that many
+    // (still within maxBubbleWidth()), and no row holds more than that.
+    auto capped=m_row->cappedWidth(forMaxWidth);
+    if (m_maxBubbleWidth>0)
+    {
+        capped=std::min(capped,m_maxBubbleWidth);
+    }
+    auto content=contentWidthHint();
+    m_packCapChipsPerRow=content<capped;
+    m_packWidth=std::min(forMaxWidth,std::max(content,capped));
+
     // No tail reservation here -- making room for an INLINE time/status row seated beside the
     // last chip is entirely ChatMessageBottom's own job (its bubbleWidthHint() returns
     // chatContent()->inlineBubbleWidth() while isBottomInline(), which is what actually widens
     // the bubble via the max() reduction in AbstractChatMessageContent::updateBubbleWidth()'s
-    // section loop). This section only reports its OWN plain packed width at forMaxWidth.
-    return m_row->packForWidth(forMaxWidth,0);
+    // section loop). This section only reports its OWN plain packed width.
+    return m_row->packForWidth(m_packWidth,0,m_packCapChipsPerRow);
 }
 
 //--------------------------------------------------------------------------
 
 void ChatMessageReactions::updateMaximumBubbleWidth()
 {
-    // Re-pack at the FINAL committed width -- which can be wider than the forMaxWidth passed to
-    // bubbleWidthHint() above (e.g. ChatMessageBottom's own inline width won the section loop's
-    // max()). Unlike ChatMessageImages' own pin (only re-pack when narrower -- see
-    // chatmessageimages.cpp), flowPack() is a pure function of its inputs, so repacking at ANY
-    // width (wider or narrower) is always correct; ChatMessageReactionsRow::packForWidth()'s own
-    // memo already makes an unchanged width a no-op.
-    m_row->packForWidth(chatContent()->maximumBubbleWidth(),0);
+    // Re-pack at the FINAL committed width, but never wider than the width bubbleWidthHint()
+    // packed at. The committed width can be wider (e.g. ChatMessageBottom's own inline width won
+    // the section loop's max()); re-packing there would pull chips up into earlier rows, moving
+    // the last row the inline time/status was just placed against, and would let the chips grow
+    // past the content width. Any width between the packed width and m_packWidth gives the same
+    // greedy layout, so this repeats bubbleWidthHint()'s pack; packForWidth()'s own memo makes
+    // an unchanged width a no-op.
+    auto width=chatContent()->maximumBubbleWidth();
+    if (m_packWidth>0)
+    {
+        width=std::min(width,m_packWidth);
+    }
+    m_row->packForWidth(width,0,m_packCapChipsPerRow);
 }
 
 //--------------------------------------------------------------------------

@@ -122,7 +122,10 @@ FlowPackResult flowPack(const std::vector<QSize>& items, const FlowPackOptions& 
             bool isFirstInRow=(rects.size()==rowStart);
             int itemX=isFirstInRow ? 0 : x+options.hSpacing;
 
-            if (!isFirstInRow && options.maxWidth>0 && itemX+sz.width()>options.maxWidth)
+            bool widthFull=options.maxWidth>0 && itemX+sz.width()>options.maxWidth;
+            bool countFull=options.maxItemsPerRow>0
+                            && rects.size()-rowStart>=static_cast<size_t>(options.maxItemsPerRow);
+            if (!isFirstInRow && (widthFull || countFull))
             {
                 finalizeRow(rects,rows,rowStart,rects.size()-rowStart,y,rowHeight);
                 y+=rowHeight+options.vSpacing;

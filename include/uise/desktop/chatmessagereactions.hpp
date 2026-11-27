@@ -40,6 +40,7 @@ UISE_DESKTOP_NAMESPACE_BEGIN
 
 class RoundedImage;
 class AvatarWidget;
+struct FlowPackOptions;
 
 /**
  * @brief One reaction chip -- an icon plus either up to 3 small avatars or a numeric count (see
@@ -188,6 +189,7 @@ class UISE_DESKTOP_EXPORT ChatMessageReactionsRow : public Frame
 
     Q_PROPERTY(int maxVisibleChips READ maxVisibleChips WRITE setMaxVisibleChips)
     Q_PROPERTY(int maxRows READ maxRows WRITE setMaxRows)
+    Q_PROPERTY(int maxChipsPerRow READ maxChipsPerRow WRITE setMaxChipsPerRow)
     Q_PROPERTY(int maxAvatarChipTypes READ maxAvatarChipTypes WRITE setMaxAvatarChipTypes)
     Q_PROPERTY(int maxAvatarsPerChip READ maxAvatarsPerChip WRITE setMaxAvatarsPerChip)
     Q_PROPERTY(int chipSpacing READ chipSpacing WRITE setChipSpacing)
@@ -251,13 +253,19 @@ class UISE_DESKTOP_EXPORT ChatMessageReactionsRow : public Frame
          * @param maxWidth Width budget, forwarded to FlowPackOptions::maxWidth.
          * @param reservedTailWidth Width to keep free at the end of the last chip row, forwarded
          *  to FlowPackOptions::reservedTailWidth -- see tailFits().
-         * @return The packed content width (<=maxWidth), i.e. FlowPackResult::totalSize.width().
+         * @param capChipsPerRow Wrap a row once it holds maxChipsPerRow() chips, even if more
+         *  would fit maxWidth.
+         * @return The packed width (<=maxWidth), contentsMargins() included.
          *
-         * A no-op re-measurement when nothing has changed since the last call at this exact
-         * (maxWidth,reservedTailWidth) pair and the same reactions()/DPR -- see the class's own
-         * repack-pin comment in chatmessagereactions.cpp.
+         * A no-op re-measurement when nothing has changed since the last call with these exact
+         * arguments and the same reactions()/DPR -- see the class's own repack-pin comment in
+         * chatmessagereactions.cpp.
          */
-        int packForWidth(int maxWidth, int reservedTailWidth=0);
+        int packForWidth(int maxWidth, int reservedTailWidth=0, bool capChipsPerRow=false);
+
+        //! Width packForWidth(maxWidth,0,true) would return, without placing any chip -- i.e. how
+        //! wide the row wants to be with at most maxChipsPerRow() chips per row.
+        int cappedWidth(int maxWidth);
 
         //! Bounding rect of the last packed row, in this widget's own coordinates (i.e. already
         //! offset by contentsMargins()) -- see AbstractChatMessageReactions::lastTextLineRect().
@@ -297,6 +305,12 @@ class UISE_DESKTOP_EXPORT ChatMessageReactionsRow : public Frame
         //! 2; 0 means unlimited. See FlowPackOptions::maxRows.
         int maxRows() const noexcept { return m_maxRows; }
         void setMaxRows(int value);
+
+        //! Chips per row in a capped pack (see packForWidth()), the "..." chip included. A hosting
+        //! bubble uses it to bound how far the chips alone may widen it -- see
+        //! ChatMessageReactions::bubbleWidthHint(). Default 8; 0 means unlimited.
+        int maxChipsPerRow() const noexcept { return m_maxChipsPerRow; }
+        void setMaxChipsPerRow(int value);
 
         int maxAvatarChipTypes() const noexcept { return m_maxAvatarChipTypes; }
         void setMaxAvatarChipTypes(int value);
@@ -350,6 +364,8 @@ class UISE_DESKTOP_EXPORT ChatMessageReactionsRow : public Frame
         void onChipClicked(ChatMessageReactionChip* chip);
         void applyOptimisticToggle(const QString& reactionId);
         void ensureChipCount(size_t count);
+        std::vector<QSize> chipSizes() const;
+        FlowPackOptions packOptions(int maxWidth, int reservedTailWidth, bool capChipsPerRow);
 
         ChatReactions m_reactions;
         DisplayModePolicy m_displayModePolicy=DisplayModePolicy::Auto;
@@ -361,6 +377,7 @@ class UISE_DESKTOP_EXPORT ChatMessageReactionsRow : public Frame
 
         int m_maxVisibleChips=0;
         int m_maxRows=2;
+        int m_maxChipsPerRow=8;
         int m_maxAvatarChipTypes=2;
         int m_maxAvatarsPerChip=3;
         int m_chipSpacing=6;
@@ -376,6 +393,7 @@ class UISE_DESKTOP_EXPORT ChatMessageReactionsRow : public Frame
         // ChatMessageImages' lastLayoutForMaxWidth/lastLayoutDpr pin.
         int m_packedForWidth=-1;
         int m_packedReservedTailWidth=-1;
+        bool m_packedCapChipsPerRow=false;
         qreal m_packedDpr=0.0;
         size_t m_packedReactionsRevision=0;
         size_t m_reactionsRevision=0;
@@ -449,6 +467,10 @@ class UISE_DESKTOP_EXPORT ChatMessageReactions : public AbstractChatMessageReact
 
         ChatMessageReactionsRow* m_row;
         int m_maxBubbleWidth=500;
+
+        // What the last bubbleWidthHint() packed with -- updateMaximumBubbleWidth() repeats it.
+        int m_packWidth=0;
+        bool m_packCapChipsPerRow=false;
 };
 
 UISE_DESKTOP_NAMESPACE_END

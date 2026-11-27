@@ -389,4 +389,67 @@ BOOST_AUTO_TEST_CASE(TestReservedTailWidthDoesNotBreakRowCap)
     checkRect(result.rects[1],46,0,40,10);
 }
 
+BOOST_AUTO_TEST_CASE(TestMaxItemsPerRowWrapsBeforeWidth)
+{
+    // Width allows all 5 items in one row; the per-row cap wraps after 2.
+    std::vector<QSize> items(5,QSize{10,10});
+
+    FlowPackOptions options;
+    options.maxWidth=1000;
+    options.hSpacing=6;
+    options.vSpacing=4;
+    options.maxItemsPerRow=2;
+
+    auto result=flowPack(items,options);
+
+    UISE_TEST_CHECK(!result.truncated);
+    UISE_TEST_REQUIRE_EQUAL(result.rects.size(),size_t{5});
+    checkRect(result.rects[1],16,0,10,10);
+    checkRect(result.rects[2],0,14,10,10);
+    checkRect(result.rects[4],0,28,10,10);
+    checkSize(result.totalSize,26,38);
+}
+
+BOOST_AUTO_TEST_CASE(TestMaxItemsPerRowWithMaxRows)
+{
+    // 20 items, 8 per row, 2 rows: 15 items, then the tail as the 8th item of row 2.
+    std::vector<QSize> items(20,QSize{10,10});
+
+    FlowPackOptions options;
+    options.maxWidth=1000;
+    options.hSpacing=6;
+    options.vSpacing=4;
+    options.maxItemsPerRow=8;
+    options.maxRows=2;
+    options.tailItemWidth=12;
+
+    auto result=flowPack(items,options);
+
+    UISE_TEST_CHECK(result.truncated);
+    UISE_TEST_CHECK_EQUAL(result.placedCount,size_t{16});
+    UISE_TEST_REQUIRE_EQUAL(result.rects.size(),size_t{16});
+    checkNoOverlap(result.rects);
+    checkRect(result.rects[7],112,0,10,10);
+    checkRect(result.rects[8],0,14,10,10);
+    checkRect(result.rects[15],112,14,12,10);
+    checkSize(result.totalSize,124,24);
+}
+
+BOOST_AUTO_TEST_CASE(TestMaxItemsPerRowNotReachedWhenWidthWrapsFirst)
+{
+    // Width wraps after 3 items, before the per-row cap of 8 is reached.
+    std::vector<QSize> items(5,QSize{30,10});
+
+    FlowPackOptions options;
+    options.maxWidth=100;
+    options.hSpacing=5;
+    options.maxItemsPerRow=8;
+
+    auto result=flowPack(items,options);
+
+    UISE_TEST_REQUIRE_EQUAL(result.rects.size(),size_t{5});
+    checkRect(result.rects[2],70,0,30,10);
+    checkRect(result.rects[3],0,14,30,10);
+}
+
 BOOST_AUTO_TEST_SUITE_END()

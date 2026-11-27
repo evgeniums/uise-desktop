@@ -66,6 +66,10 @@ struct UISE_DESKTOP_EXPORT FlowPackOptions
     //! with maxItems -- whichever limit is tighter wins. At least the tail item is always placed.
     int maxRows=0;
 
+    //! Caps how many items one row holds, the tail item included; 0 means unlimited. A row is
+    //! wrapped once it holds this many items, even if the next one would still fit maxWidth.
+    int maxItemsPerRow=0;
+
     //! Natural width of the tail item (e.g. an ellipsis "..." chip) substituted in when
     //! maxItems or maxRows truncates the input. Height is assumed to not exceed the tallest placed
     //! item's row, matching how a small overflow indicator is normally sized. Ignored unless
@@ -126,7 +130,8 @@ struct UISE_DESKTOP_EXPORT FlowPackResult
  *     would be wrong at that point.
  *
  * Algorithm: items are placed left to right; when an item would extend past
- * options.maxWidth, a new row starts instead. Each row's height is the tallest item in it;
+ * options.maxWidth, or the row already holds options.maxItemsPerRow items, a new row starts
+ * instead. Each row's height is the tallest item in it;
  * items are vertically centred within their row. If options.maxRows is set and the placement needs
  * more rows, it is repeated with one input item fewer plus the tail item, until it fits. After
  * that, if options.reservedTailWidth is set, a correction pass runs: while the last row plus the
