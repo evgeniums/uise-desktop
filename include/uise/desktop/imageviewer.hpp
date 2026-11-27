@@ -278,6 +278,7 @@ class UISE_DESKTOP_EXPORT ImageViewerWidget : public WidgetQFrame
         void keyPressEvent(QKeyEvent* event) override;
         void mousePressEvent(QMouseEvent* event) override;
         void mouseReleaseEvent(QMouseEvent* event) override;
+        void mouseDoubleClickEvent(QMouseEvent* event) override;
         bool event(QEvent* event) override;
         bool eventFilter(QObject* watched, QEvent* event) override;
 
@@ -311,6 +312,13 @@ class UISE_DESKTOP_EXPORT ImageViewerWidget : public WidgetQFrame
         //! edge navigation zones below, in which case the matching prev/next button's clicked()
         //! is emitted instead.
         void handlePotentialViewerClick(const QPoint& pos);
+
+        //! Shared by mouseDoubleClickEvent() and the viewport eventFilter() branch: emits
+        //! ctrl->viewerDoubleClicked() and returns true if both clicks of the pair landed on the
+        //! plain image area. The caller must then consume the event, so that the release which
+        //! follows is not read as one more click. On false the caller keeps default handling,
+        //! where a double-click counts as a second press (fast repeated navigation).
+        bool handlePotentialViewerDoubleClick(const QPoint& pos);
 
         //! True if pos (this-widget coordinates) lands in the left-edge strip that mirrors the
         //! prev button -- full image height, edgeNavigationZoneWidth() wide, active only while

@@ -3131,13 +3131,13 @@ Same idiom as &quot;d&quot; above, but for seconds (e.g. &quot;12s&quot;).</extr
 <context>
     <name>uise::ChatImageViewerControls</name>
     <message>
-        <location filename="../src/chatimageviewercontrols.cpp" line="+168"/>
-        <location line="+55"/>
+        <location filename="../src/chatimageviewercontrols.cpp" line="+169"/>
+        <location line="+63"/>
         <source>Save as</source>
         <translation>Save as</translation>
     </message>
     <message>
-        <location line="-48"/>
+        <location line="-56"/>
         <source>Rotate counterclockwise</source>
         <translation>Rotate counterclockwise</translation>
     </message>
@@ -3157,7 +3157,7 @@ Same idiom as &quot;d&quot; above, but for seconds (e.g. &quot;12s&quot;).</extr
         <translation>Play/pause</translation>
     </message>
     <message>
-        <location line="+19"/>
+        <location line="+27"/>
         <source>Go to message</source>
         <translation>Go to message</translation>
     </message>
@@ -3181,11 +3181,21 @@ Same idiom as &quot;d&quot; above, but for seconds (e.g. &quot;12s&quot;).</extr
         <source>%1 of %2</source>
         <translation>%1 of %2</translation>
     </message>
+    <message>
+        <location line="+216"/>
+        <source>Exit full screen (F11)</source>
+        <translation>Exit full screen (F11)</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Full screen (F11)</source>
+        <translation>Full screen (F11)</translation>
+    </message>
 </context>
 <context>
     <name>uise::ChatMessage</name>
     <message>
-        <location filename="../src/chatmessage.cpp" line="+2510"/>
+        <location filename="../src/chatmessage.cpp" line="+2512"/>
         <source>Created: %1</source>
         <translation>Created: %1</translation>
     </message>
@@ -3760,7 +3770,7 @@ Same idiom as &quot;d&quot; above, but for seconds (e.g. &quot;12s&quot;).</extr
 <context>
     <name>uise::ImageViewerWidget</name>
     <message>
-        <location filename="../src/imageviewer.cpp" line="+214"/>
+        <location filename="../src/imageviewer.cpp" line="+218"/>
         <source>Rotate</source>
         <translation>Rotate</translation>
     </message>

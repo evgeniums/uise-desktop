@@ -3111,13 +3111,13 @@ Same idiom as &quot;d&quot; above, but for seconds (e.g. &quot;12s&quot;).</extr
 <context>
     <name>uise::ChatImageViewerControls</name>
     <message>
-        <location filename="../src/chatimageviewercontrols.cpp" line="+168"/>
-        <location line="+55"/>
+        <location filename="../src/chatimageviewercontrols.cpp" line="+169"/>
+        <location line="+63"/>
         <source>Save as</source>
         <translation>Сохранить как</translation>
     </message>
     <message>
-        <location line="-48"/>
+        <location line="-56"/>
         <source>Rotate counterclockwise</source>
         <translation>Повернуть против часовой стрелки</translation>
     </message>
@@ -3137,7 +3137,7 @@ Same idiom as &quot;d&quot; above, but for seconds (e.g. &quot;12s&quot;).</extr
         <translation>Воспроизвести/пауза</translation>
     </message>
     <message>
-        <location line="+19"/>
+        <location line="+27"/>
         <source>Go to message</source>
         <translation>Перейти к сообщению</translation>
     </message>
@@ -3161,11 +3161,21 @@ Same idiom as &quot;d&quot; above, but for seconds (e.g. &quot;12s&quot;).</extr
         <source>%1 of %2</source>
         <translation>%1 из %2</translation>
     </message>
+    <message>
+        <location line="+216"/>
+        <source>Exit full screen (F11)</source>
+        <translation>Выйти из полного экрана (F11)</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Full screen (F11)</source>
+        <translation>Во весь экран (F11)</translation>
+    </message>
 </context>
 <context>
     <name>uise::ChatMessage</name>
     <message>
-        <location filename="../src/chatmessage.cpp" line="+2510"/>
+        <location filename="../src/chatmessage.cpp" line="+2512"/>
         <source>Created: %1</source>
         <translation>Создано: %1</translation>
     </message>
@@ -3738,7 +3748,7 @@ Same idiom as &quot;d&quot; above, but for seconds (e.g. &quot;12s&quot;).</extr
 <context>
     <name>uise::ImageViewerWidget</name>
     <message>
-        <location filename="../src/imageviewer.cpp" line="+214"/>
+        <location filename="../src/imageviewer.cpp" line="+218"/>
         <source>Rotate</source>
         <translation>Повернуть</translation>
     </message>

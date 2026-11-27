@@ -31,6 +31,7 @@ You may select, at your option, one of the above-listed licenses.
 
 #include <uise/desktop/utils/layout.hpp>
 #include <uise/desktop/chatimageviewer.hpp>
+#include <uise/desktop/chatimageviewercontrols.hpp>
 #include <uise/desktop/chatimageviewerwindow.hpp>
 
 UISE_DESKTOP_NAMESPACE_BEGIN
@@ -43,7 +44,7 @@ class ChatImageViewerWindow_p
 
         ChatImageViewer* viewer=nullptr;
 
-        ChatImageViewerWindow::OpenMode openMode=ChatImageViewerWindow::OpenMode::FullScreen;
+        ChatImageViewerWindow::OpenMode openMode=ChatImageViewerWindow::OpenMode::Window;
         QSize defaultWindowSize{ChatImageViewerWindow::DefaultWindowWidth,ChatImageViewerWindow::DefaultWindowHeight};
 
         bool destroyOnClose=true;
@@ -120,6 +121,31 @@ ChatImageViewerWindow::ChatImageViewerWindow(QWidget* parent)
         &ChatImageViewerWindow::openModeToggleRequested
     );
 
+    auto* controls=pimpl->viewer->controls();
+    controls->setFullScreen(pimpl->openMode==OpenMode::FullScreen);
+    controls->setFullScreenButtonVisible(true);
+    connect(
+        controls,
+        &ChatImageViewerControls::fullScreenToggleRequested,
+        this,
+        &ChatImageViewerWindow::openModeToggleRequested
+    );
+
+    // One way only: in full screen the first click of a double-click already closes the window
+    // (see viewerClicked() below).
+    connect(
+        pimpl->viewer,
+        &AbstractImageViewer::viewerDoubleClicked,
+        this,
+        [this]()
+        {
+            if (pimpl->openMode==OpenMode::Window)
+            {
+                emit openModeToggleRequested();
+            }
+        }
+    );
+
     // Covers a programmatic requestClose() (and Escape arriving through the viewer itself, see
     // ImageViewerWidget::keyPressEvent(), in case the shortcut above is ever disabled).
     connect(
@@ -178,6 +204,7 @@ void ChatImageViewerWindow::setOpenMode(OpenMode mode) noexcept
         return;
     }
     pimpl->openMode=mode;
+    pimpl->viewer->controls()->setFullScreen(mode==OpenMode::FullScreen);
     emit openModeChanged(mode);
 }
 
@@ -326,9 +353,8 @@ void ChatImageViewerWindow::changeEvent(QEvent* event)
     }
 
     // A macOS native fullscreen-exit ("green traffic light") arrives here with no call into
-    // popup() at all -- without this, the window is left at whatever "normal" geometry it had
-    // before it was ever shown (never actually set, since FullScreen mode's own popup() branch
-    // never resizes), which is why it otherwise renders tiny.
+    // popup() at all -- the sizing call below is a no-op once popup() has applied it, and
+    // otherwise keeps the restored window from rendering at an unset, tiny geometry.
     setOpenMode(OpenMode::Window);
     applyDefaultWindowSizing();
 }

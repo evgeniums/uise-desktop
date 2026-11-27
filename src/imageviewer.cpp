@@ -140,6 +140,10 @@ class ImageViewerWidget_p
         // ImageViewerWidget::handlePotentialViewerClick()'s own comment for why the release
         // can't rely on those same checks any more once navigation ran in between.
         bool pressOnControls=false;
+        // True if the last finished click was a plain viewer click, i.e. it was not a drag,
+        // did not land on the controls and did not navigate -- the first half of a
+        // viewerDoubleClicked().
+        bool lastClickPlain=false;
 
         // --- edge navigation zone support ---
 
@@ -489,6 +493,20 @@ void ImageViewerWidget::mouseReleaseEvent(QMouseEvent* event)
 
 //--------------------------------------------------------------------------
 
+void ImageViewerWidget::mouseDoubleClickEvent(QMouseEvent* event)
+{
+    if (event->button()==Qt::LeftButton && handlePotentialViewerDoubleClick(event->pos()))
+    {
+        // The base implementation calls mousePressEvent(), which would turn the following
+        // release into a viewerClicked() -- closing a host that has just gone full screen.
+        event->accept();
+        return;
+    }
+    QFrame::mouseDoubleClickEvent(event);
+}
+
+//--------------------------------------------------------------------------
+
 bool ImageViewerWidget::isOnControls(const QPoint& pos) const
 {
     // Walking ancestors of childAt(pos), rather than comparing geometries, is mode-independent
@@ -541,6 +559,7 @@ void ImageViewerWidget::handlePotentialViewerClick(const QPoint& pos)
     pimpl->pressIsLeftButton=false;
     const auto pressOnControls=pimpl->pressOnControls;
     pimpl->pressOnControls=false;
+    pimpl->lastClickPlain=false;
 
     // A drag/pan that happens to end outside the controls should not read as a click.
     if ((pos-pimpl->pressPos).manhattanLength()>QApplication::startDragDistance())
@@ -571,7 +590,28 @@ void ImageViewerWidget::handlePotentialViewerClick(const QPoint& pos)
         return;
     }
 
+    pimpl->lastClickPlain=true;
     emit pimpl->ctrl->viewerClicked();
+}
+
+//--------------------------------------------------------------------------
+
+bool ImageViewerWidget::handlePotentialViewerDoubleClick(const QPoint& pos)
+{
+    // lastClickPlain: the first click may have navigated to the last/first image, which turns
+    // the navigation zone under the pointer off before the second click of the pair arrives.
+    if (!pimpl->lastClickPlain
+        || isOnControls(pos) || isOnNavigationButton(pos)
+        || isInPrevNavigationZone(pos) || isInNextNavigationZone(pos))
+    {
+        return false;
+    }
+
+    pimpl->lastClickPlain=false;
+    pimpl->pressIsLeftButton=false;
+    pimpl->pressOnControls=false;
+    emit pimpl->ctrl->viewerDoubleClicked();
+    return true;
 }
 
 //--------------------------------------------------------------------------
@@ -829,6 +869,19 @@ bool ImageViewerWidget::eventFilter(QObject* watched, QEvent* event)
                 {
                     pimpl->pressIsLeftButton=false;
                     pimpl->pressOnControls=false;
+                }
+                break;
+            }
+
+            case QEvent::MouseButtonDblClick:
+            {
+                auto* mouseEvent=static_cast<QMouseEvent*>(event);
+                if (mouseEvent->button()==Qt::LeftButton
+                    && handlePotentialViewerDoubleClick(mapFromGlobal(mouseEvent->globalPosition().toPoint())))
+                {
+                    // Consumed, so it does not reach QGraphicsView/mouseDoubleClickEvent().
+                    event->accept();
+                    return true;
                 }
                 break;
             }

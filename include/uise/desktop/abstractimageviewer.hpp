@@ -354,6 +354,11 @@ class UISE_DESKTOP_EXPORT AbstractImageViewer : public WidgetController
         //! fullscreen host (see ChatImageViewerWindow) closes on it.
         void viewerClicked();
 
+        //! Emitted on a left-button double-click on the plain image area: neither of its two
+        //! clicks landed on the controls or navigated to another image. A windowed host (see
+        //! ChatImageViewerWindow) enters full screen on it.
+        void viewerDoubleClicked();
+
     public slots:
 
         virtual void reset() {}

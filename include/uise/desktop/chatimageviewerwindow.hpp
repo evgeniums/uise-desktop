@@ -48,8 +48,10 @@ class ChatImageViewerWindow_p;
  * ChatImageViewer itself has no presentation of its own -- it is a WidgetController that only
  * asks to be closed (AbstractImageViewer::closeRequested() on Escape), leaving a host to place it
  * in a layout and act on the request. ChatImageViewerWindow is that host: it owns a
- * ChatImageViewer, opens fullscreen by default (see OpenMode), and closes itself on Escape or on
- * a plain click landing outside the viewer's controls (see AbstractImageViewer::viewerClicked()).
+ * ChatImageViewer, opens as an ordinary window by default (see OpenMode), and closes itself on
+ * Escape or, in full screen, on a plain click landing outside the viewer's controls (see
+ * AbstractImageViewer::viewerClicked()). The viewer's full screen button, a double-click on the
+ * image while windowed and F11 all emit openModeToggleRequested().
  *
  * The window creates its viewer in the constructor; use viewer() to load images and connect to
  * the viewer's own signals (saveAsRequested(), goToMessageRequested(), etc.) before popup().
@@ -63,8 +65,8 @@ class UISE_DESKTOP_EXPORT ChatImageViewerWindow : public QFrame
         //! How the window is presented by popup().
         enum class OpenMode : uint8_t
         {
-            FullScreen,   //!< Default.
-            Window
+            FullScreen,
+            Window        //!< Default.
         };
         Q_ENUM(OpenMode)
 
@@ -92,7 +94,7 @@ class UISE_DESKTOP_EXPORT ChatImageViewerWindow : public QFrame
         void setCaption(const QString& caption);
         QString caption() const;
 
-        //! Default OpenMode::FullScreen. Emits openModeChanged() when mode actually differs
+        //! Default OpenMode::Window. Emits openModeChanged() when mode actually differs
         //! from the current value -- the single point every path that changes openMode() goes
         //! through (popup()'s own callers, changeEvent()'s external-transition catch below),
         //! so a host only ever needs the one connection to learn about every kind of change.
@@ -118,7 +120,8 @@ class UISE_DESKTOP_EXPORT ChatImageViewerWindow : public QFrame
         //! Emitted once when the window closes, before any destroyOnClose teardown.
         void closed();
 
-        //! F11 was pressed. This class does not toggle openMode() itself -- unlike Escape/
+        //! A toggle was asked for: F11, the viewer's full screen button, or a double-click on the
+        //! image while windowed. This class does not toggle openMode() itself -- unlike Escape/
         //! viewerClicked(), which have one obvious meaning (close), FullScreen<->Window has no
         //! default this widget should impose (e.g. a host may not want the toggle persisted, or
         //! may want to persist it to app settings) -- so a host connects this and calls

@@ -52,7 +52,8 @@ class ChatImageViewerControls_p;
  * Left to right: a text block (image counter on top, elided sender + separator + datetime below),
  * a centred ImagePreviewStrip showing the current message's album (hidden for a single-image
  * message, see ImagePreviewStrip::count()), and a right-hand toolbar (Save as / Rotate
- * counterclockwise / Zoom in / Zoom out / a checkable vertical-dots menu button).
+ * counterclockwise / Zoom in / Zoom out / Play-pause / Full screen / a checkable vertical-dots
+ * menu button).
  *
  * Purely presentational and signal-only, mirroring AbstractChatMessageImages' own shape: no file
  * dialog, clipboard, or navigation logic lives here -- every action (including the toolbar's own
@@ -170,6 +171,7 @@ class UISE_DESKTOP_EXPORT ChatImageViewerControls : public Frame
         PushButton* zoomInButton() const;
         PushButton* zoomOutButton() const;
         PushButton* playPauseButton() const;
+        PushButton* fullScreenButton() const;
         IconTextButton* menuButton() const;
 
         //! Show/hide the play/pause toolbar button -- hidden by default (most images are static).
@@ -180,6 +182,13 @@ class UISE_DESKTOP_EXPORT ChatImageViewerControls : public Frame
         //! setPlayPauseVisible()). ChatImageViewer keeps this in sync with the animation's actual
         //! running state.
         void setPlaying(bool playing);
+
+        //! Show/hide the full screen toolbar button -- hidden by default, since only a host that
+        //! owns a window can act on it (ChatImageViewerWindow shows it).
+        void setFullScreenButtonVisible(bool visible);
+
+        //! Swap the button's icon and tooltip between entering and exiting full screen.
+        void setFullScreen(bool fullScreen);
 
     signals:
 
@@ -195,6 +204,7 @@ class UISE_DESKTOP_EXPORT ChatImageViewerControls : public Frame
         void zoomInRequested();
         void zoomOutRequested();
         void playPauseRequested();
+        void fullScreenToggleRequested();
 
         void goToMessageRequested();
         void copyRequested();

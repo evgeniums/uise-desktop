@@ -83,6 +83,7 @@ class ChatImageViewerControls_p
         PushButton* zoomIn=nullptr;
         PushButton* zoomOut=nullptr;
         PushButton* playPause=nullptr;
+        PushButton* fullScreen=nullptr;
         IconTextButton* menuButton=nullptr;
         QPointer<DropdownMenu> menu;
 
@@ -201,6 +202,14 @@ ChatImageViewerControls::ChatImageViewerControls(QWidget* parent)
     pimpl->playPause->setVisible(false);
     tbl->addWidget(pimpl->playPause);
     connect(pimpl->playPause,&PushButton::clicked,this,&ChatImageViewerControls::playPauseRequested);
+
+    // Shown only by a host that can actually act on it, see setFullScreenButtonVisible().
+    pimpl->fullScreen=new PushButton(pimpl->toolbar);
+    pimpl->fullScreen->setObjectName("fullScreen");
+    pimpl->fullScreen->setVisible(false);
+    setFullScreen(false);
+    tbl->addWidget(pimpl->fullScreen);
+    connect(pimpl->fullScreen,&PushButton::clicked,this,&ChatImageViewerControls::fullScreenToggleRequested);
 
     pimpl->menuButton=new IconTextButton(
         ctrlIcon("menu",this),pimpl->toolbar,IconTextButton::IconPosition::BeforeText
@@ -434,6 +443,29 @@ void ChatImageViewerControls::setPlayPauseVisible(bool visible)
 void ChatImageViewerControls::setPlaying(bool playing)
 {
     pimpl->playPause->setSvgIcon(ctrlIcon(playing ? QStringLiteral("pause") : QStringLiteral("play"),this));
+}
+
+//--------------------------------------------------------------------------
+
+PushButton* ChatImageViewerControls::fullScreenButton() const
+{
+    return pimpl->fullScreen;
+}
+
+//--------------------------------------------------------------------------
+
+void ChatImageViewerControls::setFullScreenButtonVisible(bool visible)
+{
+    pimpl->fullScreen->setVisible(visible);
+}
+
+//--------------------------------------------------------------------------
+
+void ChatImageViewerControls::setFullScreen(bool fullScreen)
+{
+    pimpl->fullScreen->setToolTip(fullScreen ? tr("Exit full screen (F11)") : tr("Full screen (F11)"));
+    pimpl->fullScreen->setSvgIcon(
+        ctrlIcon(fullScreen ? QStringLiteral("exitFullScreen") : QStringLiteral("fullScreen"),this));
 }
 
 //--------------------------------------------------------------------------
