@@ -740,6 +740,11 @@ void DropdownMenu::fillContent()
         }
 
         auto* btn=new IconTextButton(item.text,item.icon,pimpl->contentFrame,IconTextButton::IconPosition::BeforeText);
+        // rows span the whole menu width so that hover/checked background, ripple and click area
+        // cover the full row. The text stays left-aligned (QLabel default) and the trailing
+        // chevron/checkmark/hint sit at the right edge. The size hint is unchanged, so the
+        // menu's measured width is too.
+        btn->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
         if (!item.name.isEmpty())
         {
             btn->setObjectName(item.name);
