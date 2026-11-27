@@ -58,6 +58,7 @@ margin:0;
    no text so the dropdown-wide margin-left on #text (below) must not skew it */
 uise--FastSwitchButtonDropdown #expandButton {
 padding:2px 12px;
+margin-top:4px;
 }
 
 uise--FastSwitchButtonDropdown #expandButton #text {

@@ -10,3 +10,8 @@ background-color: #E0E0E0;
 uise--FastSwitchButton #mainButton[checked="true"] {
 background-color: rgba(10,102,194,40);
 }
+
+/* compact popup: same hover highlight as a uise--DropdownMenu row */
+uise--FastSwitchButtonDropdown #expandButton[hovered="true"] {
+background-color: rgba(0,0,0,8);
+}
