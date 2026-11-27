@@ -60,10 +60,16 @@ struct UISE_DESKTOP_EXPORT FlowPackOptions
     //! is set.
     int maxItems=0;
 
+    //! Caps how many rows the pack may occupy; 0 means unlimited. When the input would need more
+    //! rows than this, items are dropped from the end until a tail item (see tailItemWidth) fits
+    //! after the remaining ones within the cap, and FlowPackResult::truncated is set. Combines
+    //! with maxItems -- whichever limit is tighter wins. At least the tail item is always placed.
+    int maxRows=0;
+
     //! Natural width of the tail item (e.g. an ellipsis "..." chip) substituted in when
-    //! maxItems truncates the input. Height is assumed to not exceed the tallest placed item's
-    //! row, matching how a small overflow indicator is normally sized. Ignored unless truncation
-    //! actually happens.
+    //! maxItems or maxRows truncates the input. Height is assumed to not exceed the tallest placed
+    //! item's row, matching how a small overflow indicator is normally sized. Ignored unless
+    //! truncation actually happens.
     int tailItemWidth=0;
 };
 
@@ -85,12 +91,13 @@ struct UISE_DESKTOP_EXPORT FlowPackResult
     //! Bounding size of the whole pack -- the union of all rects in `rects`.
     QSize totalSize;
 
-    //! Number of items actually placed. Equals items.size() unless FlowPackOptions::maxItems
-    //! truncated the input, in which case this is maxItems and the LAST entry in `rects`
-    //! is the tail item's rect rather than the corresponding input item's.
+    //! Number of items actually placed. Equals items.size() unless FlowPackOptions::maxItems or
+    //! maxRows truncated the input, in which case this counts the placed input items plus the tail
+    //! item, and the LAST entry in `rects` is the tail item's rect rather than the corresponding
+    //! input item's.
     size_t placedCount=0;
 
-    //! True when FlowPackOptions::maxItems truncated the input.
+    //! True when FlowPackOptions::maxItems or maxRows truncated the input.
     bool truncated=false;
 
     //! False when honouring reservedTailWidth was not possible even with the last row holding a
@@ -120,11 +127,13 @@ struct UISE_DESKTOP_EXPORT FlowPackResult
  *
  * Algorithm: items are placed left to right; when an item would extend past
  * options.maxWidth, a new row starts instead. Each row's height is the tallest item in it;
- * items are vertically centred within their row. After the greedy placement, if
- * options.reservedTailWidth is set, a correction pass runs: while the last row plus the
+ * items are vertically centred within their row. If options.maxRows is set and the placement needs
+ * more rows, it is repeated with one input item fewer plus the tail item, until it fits. After
+ * that, if options.reservedTailWidth is set, a correction pass runs: while the last row plus the
  * reservation would overflow maxWidth and that row holds more than one item, the row's last item
  * is moved to a new row of its own and the check repeats. If a single item's row still cannot
- * make room for the reservation, the loop stops and FlowPackResult::tailFits is set to false
+ * make room for the reservation, or a new row would exceed options.maxRows, the loop stops and
+ * FlowPackResult::tailFits is set to false
  * (see AbstractChatMessageContent::evaluateInlineBottom()'s ownWidthCeiling()/lastTextLineRect()
  * contract for how a caller is expected to react to that).
  *

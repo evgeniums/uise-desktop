@@ -8,11 +8,14 @@ qproperty-maxBubbleWidth: 500;
 }
 
 /* ChatMessageReactionsRow packs chips itself (no QLayout -- see utils/flowpack.hpp); these are
-   its only QSS-tunable knobs. maxVisibleChips: 0 means unlimited (no "..." overflow chip).
+   its only QSS-tunable knobs. Chips wrap onto at most maxRows rows (0 means unlimited), the rest
+   hide behind the "..." overflow chip. maxVisibleChips is an extra cap on the chip count, 0 means
+   no such cap.
    maxAvatarChipTypes / maxAvatarsPerChip gate the avatars-vs-count presentation decision (see
    ChatMessageReactionsRow::setReactions()) -- default 2 reaction types, up to 3 users each. */
 uise--ChatMessageReactionsRow {
-qproperty-maxVisibleChips: 8;
+qproperty-maxVisibleChips: 0;
+qproperty-maxRows: 2;
 qproperty-maxAvatarChipTypes: 2;
 qproperty-maxAvatarsPerChip: 3;
 qproperty-chipSpacing: 6;

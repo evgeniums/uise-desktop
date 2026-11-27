@@ -187,6 +187,7 @@ class UISE_DESKTOP_EXPORT ChatMessageReactionsRow : public Frame
     Q_OBJECT
 
     Q_PROPERTY(int maxVisibleChips READ maxVisibleChips WRITE setMaxVisibleChips)
+    Q_PROPERTY(int maxRows READ maxRows WRITE setMaxRows)
     Q_PROPERTY(int maxAvatarChipTypes READ maxAvatarChipTypes WRITE setMaxAvatarChipTypes)
     Q_PROPERTY(int maxAvatarsPerChip READ maxAvatarsPerChip WRITE setMaxAvatarsPerChip)
     Q_PROPERTY(int chipSpacing READ chipSpacing WRITE setChipSpacing)
@@ -287,8 +288,15 @@ class UISE_DESKTOP_EXPORT ChatMessageReactionsRow : public Frame
         //! Propagated to every chip -- see ChatMessageReactionChip::setInteractive().
         void setInteractive(bool enable);
 
+        //! Optional cap on the number of chips (the "..." chip included), applied on top of
+        //! maxRows(). 0 (default) means no count cap.
         int maxVisibleChips() const noexcept { return m_maxVisibleChips; }
         void setMaxVisibleChips(int value);
+
+        //! Rows the chips may wrap onto before the rest are hidden behind the "..." chip. Default
+        //! 2; 0 means unlimited. See FlowPackOptions::maxRows.
+        int maxRows() const noexcept { return m_maxRows; }
+        void setMaxRows(int value);
 
         int maxAvatarChipTypes() const noexcept { return m_maxAvatarChipTypes; }
         void setMaxAvatarChipTypes(int value);
@@ -352,6 +360,7 @@ class UISE_DESKTOP_EXPORT ChatMessageReactionsRow : public Frame
         bool m_ellipsisShown=false;
 
         int m_maxVisibleChips=0;
+        int m_maxRows=2;
         int m_maxAvatarChipTypes=2;
         int m_maxAvatarsPerChip=3;
         int m_chipSpacing=6;

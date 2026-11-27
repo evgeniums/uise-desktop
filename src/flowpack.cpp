@@ -66,12 +66,27 @@ FlowPackResult flowPack(const std::vector<QSize>& items, const FlowPackOptions& 
 
     // Resolve which items are actually placed -- truncating to maxItems-1 real items plus one
     // tail item when the input overflows the limit. maxItems<=0 means unlimited (no truncation).
-    std::vector<QSize> packItems;
+    size_t realCount=items.size();
     if (options.maxItems>0 && items.size()>static_cast<size_t>(options.maxItems))
     {
-        auto realCount=static_cast<size_t>(options.maxItems)-1;
+        realCount=static_cast<size_t>(options.maxItems)-1;
+        result.truncated=true;
+    }
+
+    std::vector<QSize> packItems;
+    std::vector<QRect> rects;
+    std::vector<RowInfo> rows;
+
+    // The first realCount input items, followed by the tail item when truncated.
+    auto buildPackItems=[&]()
+    {
         using DiffT=std::vector<QSize>::difference_type;
         packItems.assign(items.begin(),items.begin()+static_cast<DiffT>(realCount));
+        if (!result.truncated)
+        {
+            return;
+        }
+
         int tailHeight=0;
         for (const auto& sz : packItems)
         {
@@ -87,19 +102,16 @@ FlowPackResult flowPack(const std::vector<QSize>& items, const FlowPackOptions& 
             }
         }
         packItems.emplace_back(options.tailItemWidth,tailHeight);
-        result.truncated=true;
-    }
-    else
-    {
-        packItems=items;
-    }
+    };
 
     // Pass 1: greedy left-to-right wrap, row heights and vertical centring finalized as each row
     // closes (see finalizeRow()).
-    std::vector<QRect> rects;
-    std::vector<RowInfo> rows;
-    rects.reserve(packItems.size());
+    auto greedyPack=[&]()
     {
+        rects.clear();
+        rows.clear();
+        rects.reserve(packItems.size());
+
         int x=0;
         int y=0;
         int rowHeight=0;
@@ -128,6 +140,21 @@ FlowPackResult flowPack(const std::vector<QSize>& items, const FlowPackOptions& 
         {
             finalizeRow(rects,rows,rowStart,rects.size()-rowStart,y,rowHeight);
         }
+    };
+
+    buildPackItems();
+    greedyPack();
+
+    // Row cap: drop one more real item in favour of the tail item and pack again, until the pack
+    // fits or only the tail item is left. Item counts are small, so re-packing is cheap.
+    while (options.maxRows>0 && rows.size()>static_cast<size_t>(options.maxRows) && realCount>0)
+    {
+        // The first truncating step also drops an item -- merely appending the tail to the full
+        // input could never reduce the number of rows.
+        --realCount;
+        result.truncated=true;
+        buildPackItems();
+        greedyPack();
     }
 
     // Pass 2: reservedTailWidth correction. While the last row plus the reservation overflows
@@ -156,7 +183,9 @@ FlowPackResult flowPack(const std::vector<QSize>& items, const FlowPackOptions& 
                     tailFits=true;
                     break;
                 }
-                if (last.count<=1)
+                // Peeling opens a new row, which must not break the row cap.
+                bool atRowCap=options.maxRows>0 && rows.size()>=static_cast<size_t>(options.maxRows);
+                if (last.count<=1 || atRowCap)
                 {
                     tailFits=false;
                     break;

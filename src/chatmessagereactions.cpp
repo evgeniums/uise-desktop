@@ -577,6 +577,17 @@ void ChatMessageReactionsRow::setMaxVisibleChips(int value)
 
 //--------------------------------------------------------------------------
 
+void ChatMessageReactionsRow::setMaxRows(int value)
+{
+    if (m_maxRows==value) return;
+    m_maxRows=value;
+    // Repack immediately at the current width -- see setMaxVisibleChips()'s identical reasoning.
+    m_packedForWidth=-1;
+    repack();
+}
+
+//--------------------------------------------------------------------------
+
 void ChatMessageReactionsRow::setMaxAvatarChipTypes(int value)
 {
     if (m_maxAvatarChipTypes==value) return;
@@ -666,10 +677,9 @@ int ChatMessageReactionsRow::packForWidth(int maxWidth, int reservedTailWidth)
 
     auto contentWidth=maxWidth-horizontalTotalMargin(this);
 
-    // Decide up front how many chips are visible, so an "..." overflow chip past the limit
-    // reuses the spare slot ensureChipCount() always keeps around instead of growing the pool.
-    int visibleCount=static_cast<int>(m_reactions.size());
-    bool overflow=m_maxVisibleChips>0 && visibleCount>m_maxVisibleChips;
+    // An "..." overflow chip past either limit reuses the spare slot ensureChipCount() always
+    // keeps around instead of growing the pool.
+    bool countOverflow=m_maxVisibleChips>0 && static_cast<int>(m_reactions.size())>m_maxVisibleChips;
 
     std::vector<QSize> sizes;
     sizes.reserve(m_reactions.size());
@@ -691,24 +701,27 @@ int ChatMessageReactionsRow::packForWidth(int maxWidth, int reservedTailWidth)
     // going to occupy it, tipping the correction pass into peeling off the last chip on EVERY
     // pack once the row was wide enough to almost-but-not-quite need it.
     options.reservedTailWidth=(reservedTailWidth>0) ? (reservedTailWidth+m_tailGap) : 0;
-    if (overflow)
+    options.maxRows=m_maxRows;
+    if (countOverflow)
     {
         options.maxItems=m_maxVisibleChips;
+    }
+    // Whether the row cap truncates is only known after packing, so the ellipsis chip's width is
+    // needed whenever truncation is possible. m_chips is empty before the first setReactions().
+    if ((countOverflow || m_maxRows>0) && !m_chips.empty())
+    {
         // the ellipsis chip's own natural width, measured with a representative glyph already
         // set (see the constructor's setSvgIcon() call on m_moreIcon)
-        m_chips[m_chips.size()-1]->setEllipsis(true);
+        m_chips.back()->setEllipsis(true);
         options.tailItemWidth=m_chips.back()->sizeHint().width();
     }
 
     auto result=flowPack(sizes,options);
 
-    // overflow (item count > the limit) and result.truncated (flowPack()'s own, purely
-    // count-based truncation decision) are always in lockstep here -- options.maxItems is set to
-    // m_maxVisibleChips precisely when overflow is true, and to 0 (unlimited) otherwise. When
-    // truncated, the LAST entry of result.rects is the tail (ellipsis) item's rect, NOT a real
-    // reaction's -- see flowPack()'s own contract -- so only the entries before it correspond to
-    // real chips.
-    m_ellipsisShown=overflow;
+    // When truncated (by either limit), the LAST entry of result.rects is the tail (ellipsis)
+    // item's rect, NOT a real reaction's -- see flowPack()'s own contract -- so only the entries
+    // before it correspond to real chips.
+    m_ellipsisShown=result.truncated;
     auto realPlaced=m_ellipsisShown ? (result.placedCount>0 ? result.placedCount-1 : 0) : result.placedCount;
 
     for (size_t i=0; i<realPlaced; ++i)
@@ -737,9 +750,9 @@ int ChatMessageReactionsRow::packForWidth(int maxWidth, int reservedTailWidth)
         // The spare slot's index (m_chips.size()-1) is never one of the "real" chips placed
         // above (ensureChipCount() guarantees m_chips.size()>=m_reactions.size()+1), so it is
         // only ever the ellipsis or idle -- explicitly hide it here in case an EARLIER
-        // packForWidth() call left it visible (overflow is width-independent, so this can flip
-        // false->true->false purely from setMaxVisibleChips()/setReactions() without an
-        // intervening setReactions() hide-pass to already cover it). m_chips is empty only when
+        // packForWidth() call left it visible (truncation can flip purely from a new width or
+        // from setMaxRows()/setMaxVisibleChips(), without an intervening setReactions()
+        // hide-pass to already cover it). m_chips is empty only when
         // packForWidth() runs (e.g. via resizeEvent()) before any setReactions() call has ever
         // happened -- nothing to hide yet.
         m_chips.back()->setVisible(false);

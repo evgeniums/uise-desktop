@@ -316,6 +316,18 @@ int main(int argc, char *argv[])
             logMsg(QStringLiteral("row moreRequested (\"...\" chip clicked)"));
         }
     );
+    limitRowL->addWidget(new QLabel(QStringLiteral("Max rows (0 = unlimited):")));
+    auto* rowsSpin=new QSpinBox(limitRow);
+    rowsSpin->setRange(0,10);
+    rowsSpin->setValue(reactionsSection->row()->maxRows());
+    limitRowL->addWidget(rowsSpin);
+    QObject::connect(rowsSpin,QOverload<int>::of(&QSpinBox::valueChanged),log,
+        [reactionsSection,logMsg](int value)
+        {
+            reactionsSection->row()->setMaxRows(value);
+            logMsg(QStringLiteral("maxRows -> %1").arg(value));
+        }
+    );
     limitRowL->addStretch(1);
 
     // --- context-menu-like trigger for the gallery: a plain DropdownMenu with one "React..."

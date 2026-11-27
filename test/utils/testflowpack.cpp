@@ -250,4 +250,143 @@ BOOST_AUTO_TEST_CASE(TestMaxItemsNotExceededMeansNoTruncation)
     UISE_TEST_CHECK_EQUAL(result.placedCount,size_t{3});
 }
 
+BOOST_AUTO_TEST_CASE(TestMaxRowsNotExceededMeansNoTruncation)
+{
+    // 4 items of width 40 take exactly two rows at width 100.
+    std::vector<QSize> items{{40,10},{40,10},{40,10},{40,10}};
+
+    FlowPackOptions options;
+    options.maxWidth=100;
+    options.hSpacing=6;
+    options.vSpacing=4;
+    options.maxRows=2;
+    options.tailItemWidth=15;
+
+    auto result=flowPack(items,options);
+
+    UISE_TEST_CHECK(!result.truncated);
+    UISE_TEST_CHECK_EQUAL(result.placedCount,size_t{4});
+    UISE_TEST_REQUIRE_EQUAL(result.rects.size(),size_t{4});
+    checkRect(result.rects[3],46,14,40,10);
+    checkSize(result.totalSize,86,24);
+}
+
+BOOST_AUTO_TEST_CASE(TestMaxRowsTruncatesWithTailOnLastRow)
+{
+    // Row 2 has room left for the tail after its two items.
+    std::vector<QSize> items(7,QSize{40,10});
+
+    FlowPackOptions options;
+    options.maxWidth=110;
+    options.hSpacing=6;
+    options.vSpacing=4;
+    options.maxRows=2;
+    options.tailItemWidth=15;
+
+    auto result=flowPack(items,options);
+
+    UISE_TEST_CHECK(result.truncated);
+    UISE_TEST_CHECK_EQUAL(result.placedCount,size_t{5});
+    UISE_TEST_REQUIRE_EQUAL(result.rects.size(),size_t{5});
+    checkNoOverlap(result.rects);
+    checkRect(result.rects[4],92,14,15,10);
+    checkSize(result.totalSize,107,24);
+}
+
+BOOST_AUTO_TEST_CASE(TestMaxRowsDropsItemFromFullLastRow)
+{
+    // Row 2 is full with two items, so the second one gives its place to the tail.
+    std::vector<QSize> items(5,QSize{40,10});
+
+    FlowPackOptions options;
+    options.maxWidth=100;
+    options.hSpacing=6;
+    options.vSpacing=4;
+    options.maxRows=2;
+    options.tailItemWidth=15;
+
+    auto result=flowPack(items,options);
+
+    UISE_TEST_CHECK(result.truncated);
+    UISE_TEST_CHECK_EQUAL(result.placedCount,size_t{4});
+    UISE_TEST_REQUIRE_EQUAL(result.rects.size(),size_t{4});
+    checkRect(result.rects[2],0,14,40,10);
+    checkRect(result.rects[3],46,14,15,10);
+    checkSize(result.totalSize,86,24);
+}
+
+BOOST_AUTO_TEST_CASE(TestMaxRowsOfOneWithWideTail)
+{
+    // The tail is wide enough to push out all items but one.
+    std::vector<QSize> items(4,QSize{30,10});
+
+    FlowPackOptions options;
+    options.maxWidth=100;
+    options.hSpacing=6;
+    options.maxRows=1;
+    options.tailItemWidth=50;
+
+    auto result=flowPack(items,options);
+
+    UISE_TEST_CHECK(result.truncated);
+    UISE_TEST_REQUIRE_EQUAL(result.rects.size(),size_t{2});
+    checkRect(result.rects[0],0,0,30,10);
+    checkRect(result.rects[1],36,0,50,10);
+    checkSize(result.totalSize,86,10);
+}
+
+BOOST_AUTO_TEST_CASE(TestMaxItemsTighterThanMaxRows)
+{
+    std::vector<QSize> items(10,QSize{10,10});
+
+    FlowPackOptions options;
+    options.maxWidth=100;
+    options.maxItems=3;
+    options.maxRows=2;
+    options.tailItemWidth=12;
+
+    auto result=flowPack(items,options);
+
+    UISE_TEST_CHECK(result.truncated);
+    UISE_TEST_CHECK_EQUAL(result.placedCount,size_t{3});
+}
+
+BOOST_AUTO_TEST_CASE(TestMaxRowsTighterThanMaxItems)
+{
+    std::vector<QSize> items(10,QSize{40,10});
+
+    FlowPackOptions options;
+    options.maxWidth=100;
+    options.hSpacing=6;
+    options.maxItems=8;
+    options.maxRows=1;
+    options.tailItemWidth=12;
+
+    auto result=flowPack(items,options);
+
+    UISE_TEST_CHECK(result.truncated);
+    UISE_TEST_CHECK_EQUAL(result.placedCount,size_t{2});
+    UISE_TEST_REQUIRE_EQUAL(result.rects.size(),size_t{2});
+    checkRect(result.rects[1],46,0,12,10);
+}
+
+BOOST_AUTO_TEST_CASE(TestReservedTailWidthDoesNotBreakRowCap)
+{
+    // Peeling the last item would open a second row, which maxRows=1 forbids.
+    std::vector<QSize> items{{40,10},{40,10}};
+
+    FlowPackOptions options;
+    options.maxWidth=100;
+    options.hSpacing=6;
+    options.maxRows=1;
+    options.reservedTailWidth=30;
+
+    auto result=flowPack(items,options);
+
+    UISE_TEST_CHECK(!result.truncated);
+    UISE_TEST_CHECK(!result.tailFits);
+    UISE_TEST_REQUIRE_EQUAL(result.rects.size(),size_t{2});
+    checkRect(result.rects[1],46,0,40,10);
+}
+
 BOOST_AUTO_TEST_SUITE_END()
