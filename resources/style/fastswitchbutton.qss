@@ -54,8 +54,8 @@ padding:0;
 margin:0;
 }
 
-/* compact popup: the chevron row is a small centered icon button, it has no text so the
-   dropdown-wide margin-left on #text (below) must not skew it */
+/* compact popup: the chevron row is a full-width icon-only button with a centered icon, it has
+   no text so the dropdown-wide margin-left on #text (below) must not skew it */
 uise--FastSwitchButtonDropdown #expandButton {
 padding:2px 12px;
 }

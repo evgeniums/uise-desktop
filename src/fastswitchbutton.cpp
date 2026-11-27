@@ -917,7 +917,12 @@ void FastSwitchButton::ensurePopupContent()
     );
     pimpl->expandButton->setObjectName("expandButton");
     pimpl->expandButton->setText(QString());
-    l->addWidget(pimpl->expandButton,0,Qt::AlignHCenter);
+    // the whole row is the click target, not just the icon: IconTextButton is Fixed by default and
+    // centres its lone icon by itself when stretched
+    pimpl->expandButton->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
+    // without this an icon-only button gets a capsule ripple, which does not match a wide row
+    pimpl->expandButton->setRectRipple(true);
+    l->addWidget(pimpl->expandButton);
     connect(pimpl->expandButton,&IconTextButton::clicked,this,&FastSwitchButton::expandDropdown);
 
     pimpl->dropdownContent=createDropdownContent(pimpl->root);
