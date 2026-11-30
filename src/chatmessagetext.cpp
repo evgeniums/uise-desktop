@@ -55,6 +55,7 @@ You may select, at your option, one of the above-listed licenses.
 #include <QUrl>
 #include <QtMath>
 
+#include <uise/desktop/messageeditor.hpp>
 #include <uise/desktop/utils/layout.hpp>
 #include <uise/desktop/style.hpp>
 #include <uise/desktop/markdownrenderer.hpp>
@@ -2818,6 +2819,8 @@ void ChatMessageTextBrowser::showCopyMenu(const QPoint& pos)
 class ChatMessageText_p
 {
     public:
+        //! See ChatMessageText::setMarkdownSource().
+        bool markdownSource=false;
 
         QBoxLayout* layout;
 
@@ -3184,6 +3187,26 @@ QString ChatMessageText::selectedText() const
     auto text=pimpl->text->textCursor().selectedText();
     text.replace(QChar(QChar::ParagraphSeparator),QChar('\n'));
     return text;
+}
+
+//--------------------------------------------------------------------------
+
+void ChatMessageText::setMarkdownSource(bool enable)
+{
+    pimpl->markdownSource=enable;
+}
+
+//--------------------------------------------------------------------------
+
+ChatClipboardText ChatMessageText::selectedClipboardText() const
+{
+    auto result=MessageEditor::selectionClipboardText(pimpl->text->textCursor());
+    if (!pimpl->markdownSource)
+    {
+        result.markdown.clear();
+        result.html.clear();
+    }
+    return result;
 }
 
 //--------------------------------------------------------------------------

@@ -1184,6 +1184,10 @@ class UISE_DESKTOP_EXPORT ChatMessageText : public AbstractChatMessageText
 
         bool isBubbleTransparentHint() const override;
 
+        void setMarkdownSource(bool enable) override;
+
+        ChatClipboardText selectedClipboardText() const override;
+
     protected:
 
         void updateChatMessage() override;

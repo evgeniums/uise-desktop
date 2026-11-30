@@ -39,6 +39,7 @@ You may select, at your option, one of the above-listed licenses.
                    // itself only forward-declares QLayout, so this header needs the full type.
 
 #include <uise/desktop/uisedesktop.hpp>
+#include <uise/desktop/utils/chatclipboard.hpp>
 #include <uise/desktop/utils/destroywidget.hpp>
 #include <uise/desktop/svgicon.hpp>
 #include <uise/desktop/avatar.hpp>
@@ -475,6 +476,12 @@ class UISE_DESKTOP_EXPORT AbstractChatMessageComment : public ChatMessageContent
         //! See AbstractChatMessageBody::linkAt().
         virtual QString linkAt(const QPoint& /*pos*/) const {return QString{};}
 
+        //! See AbstractChatMessageBody::setMarkdownSource().
+        virtual void setMarkdownSource(bool /*enable*/) {}
+
+        //! See AbstractChatMessageBody::selectedClipboardText().
+        virtual ChatClipboardText selectedClipboardText() const {return ChatClipboardText{selectedText(),{},{}};}
+
     signals:
 
         //! See AbstractChatMessageBody::selectionChanged().
@@ -632,6 +639,14 @@ class UISE_DESKTOP_EXPORT AbstractChatMessageBody : public ChatMessageContentSec
          *  A no-op by default; ChatMessageImages uses it to outline its bare tile.
          */
         virtual void setBubbleTransparent(bool /*enable*/) {}
+
+        //! Say whether the text was rendered from markdown, so that copying a selection of it
+        //! keeps the formatting. Call after the text is set. A no-op for a body with no text.
+        virtual void setMarkdownSource(bool /*enable*/) {}
+
+        //! selectedText() in every clipboard flavour; plain text only unless the section holds
+        //! text rendered from markdown.
+        virtual ChatClipboardText selectedClipboardText() const {return ChatClipboardText{selectedText(),{},{}};}
 
     signals:
 
@@ -1977,6 +1992,24 @@ class UISE_DESKTOP_EXPORT AbstractChatMessage : public WidgetQFrame
                 return QString{};
             }
             return selectedText();
+        }
+
+        //! genuinelySelectedText() in every clipboard flavour.
+        ChatClipboardText genuinelySelectedClipboardText() const
+        {
+            auto* c=content();
+            auto* body=c!=nullptr ? c->body() : nullptr;
+            auto* comment=c!=nullptr ? c->comment() : nullptr;
+            std::vector<ChatClipboardText> parts;
+            if (body!=nullptr && body->hasSelectableText())
+            {
+                parts.push_back(body->selectedClipboardText());
+            }
+            if (comment!=nullptr && comment->hasSelectableText())
+            {
+                parts.push_back(comment->selectedClipboardText());
+            }
+            return joinChatClipboardText(parts);
         }
 
         //! Start of the selection genuinelySelectedText() reports, in the owning section's own

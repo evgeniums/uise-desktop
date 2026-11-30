@@ -75,6 +75,10 @@ class UISE_DESKTOP_EXPORT ChatMessageComment : public AbstractChatMessageComment
         QRect textRect(const QString& text, int hintOffset=-1) const override;
         QString linkAt(const QPoint& pos) const override;
 
+        void setMarkdownSource(bool enable) override;
+
+        ChatClipboardText selectedClipboardText() const override;
+
         int bubbleWidthHint(int forMaxWidth) override;
         void updateMaximumBubbleWidth() override;
         QRect lastTextLineRect() const override;

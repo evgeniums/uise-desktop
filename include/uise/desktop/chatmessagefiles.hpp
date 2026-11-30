@@ -102,6 +102,10 @@ class UISE_DESKTOP_EXPORT ChatMessageFiles : public AbstractChatMessageFiles
 
         QString linkAt(const QPoint& pos) const override;
 
+        void setMarkdownSource(bool enable) override;
+
+        ChatClipboardText selectedClipboardText() const override;
+
         QUuid fileItemAt(const QPoint& pos) const override;
 
         int bubbleWidthHint(int forMaxWidth) override;

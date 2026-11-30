@@ -33,6 +33,7 @@ You may select, at your option, one of the above-listed licenses.
 #include <uise/desktop/uisedesktop.hpp>
 #include <uise/desktop/abstractspellchecker.hpp>
 #include <uise/desktop/abstractmessageeditor.hpp>
+#include <uise/desktop/utils/chatclipboard.hpp>
 
 class QTimer;
 class QHideEvent;
@@ -252,7 +253,21 @@ class UISE_DESKTOP_EXPORT EnhancedTextEdit : public QTextEdit
         //! gesture, see indentStepRequested()), but pasted and loaded text still can.
         constexpr static const int DefaultTabStopSpaces=4;
 
+        //! How a copied chat message (see chatMarkdownMimeType()) is pasted.
+        enum class ChatMarkdownPaste
+        {
+            Formatted,  //!< as rich text
+            Source,     //!< as markdown source
+            Plain       //!< as the clipboard's plain text
+        };
+
         explicit EnhancedTextEdit(QWidget *parent = nullptr);
+
+        //! Set by MessageEditor to follow its editing mode.
+        void setChatMarkdownPaste(ChatMarkdownPaste mode) noexcept
+        {
+            m_chatMarkdownPaste=mode;
+        }
 
         QSize sizeHint() const override;
 
@@ -984,6 +999,7 @@ class UISE_DESKTOP_EXPORT EnhancedTextEdit : public QTextEdit
         int m_maxHeight=DefaultMaxHeight;
         int m_maxHeightPercent=0;
         QPointer<QWidget> m_maxHeightReference;
+        ChatMarkdownPaste m_chatMarkdownPaste=ChatMarkdownPaste::Formatted;
         int m_maxLength=0;
 
         QColor m_blockquoteColor;
@@ -1519,6 +1535,16 @@ class UISE_DESKTOP_EXPORT MessageEditor : public AbstractMessageEditor
          * EmojiInlineScaleNumerator/EmojiInlineScaleDenominator and rounded up to EmojiSizeQuantum.
          */
         static int emojiInlineSizeForFont(const QFont& font);
+
+        /**
+         * @brief Clipboard flavours of the selection in a rendered chat text.
+         *
+         * Plain text with emoji images turned back into characters, plus the markdown and HTML
+         * of the selection. Links the renderer added on its own (a typed "@user", an auto-linked
+         * URL, chatClipboardAutoLinkSchemes()) come out as their text. A selection within one
+         * line of a code block carries plain text only.
+         */
+        static ChatClipboardText selectionClipboardText(const QTextCursor& cursor);
 
         //! Forwarded to the embedded EnhancedTextEdit -- see EnhancedTextEdit::setSpellChecker().
         void setSpellChecker(AbstractSpellChecker* checker);

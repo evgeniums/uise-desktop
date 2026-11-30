@@ -1955,26 +1955,19 @@ void ChatMessagesView<BaseMessageT,Traits>::keyPressEvent(QKeyEvent* event)
         }
         else
         {
-            QString selectedText;
-            // genuinelySelectedText(), not selectedText() -- a call/error/invitation body
+            ChatClipboardText selected;
+            // genuinelySelectedClipboardText(), not selectedText() -- a call/error/invitation body
             // synthesizes a summary from selectedText() with nothing actually selected, which
             // would otherwise win this scan over a real selection elsewhere in the list.
             [[maybe_unused]] bool noneSelected=m_listView->eachItem(
-                [&selectedText](const auto* item)
+                [&selected](const auto* item)
                 {
-                    selectedText=item->item()->ui()->genuinelySelectedText();
-                    return selectedText.isEmpty();
+                    selected=item->item()->ui()->genuinelySelectedClipboardText();
+                    return selected.plain.isEmpty();
                 }
             );
 
-            if (!selectedText.isEmpty())
-            {
-                QClipboard *clipboard = QGuiApplication::clipboard();
-                if (clipboard!=nullptr)
-                {
-                    clipboard->setText(selectedText);
-                }
-            }
+            copyChatTextToClipboard(selected);
         }
 
         event->ignore();

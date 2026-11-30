@@ -4777,6 +4777,12 @@ void EnhancedTextEdit::insertFromMimeData(const QMimeData* source)
         return;
     }
 
+    // a message copied from a chat: markdown goes in as the editing mode wants it
+    const auto chatMarkdown=chatMarkdownFromMimeData(source);
+    const bool pasteSource=!chatMarkdown.isEmpty() && m_chatMarkdownPaste==ChatMarkdownPaste::Source;
+    const bool pasteFormatted=!chatMarkdown.isEmpty() && m_chatMarkdownPaste==ChatMarkdownPaste::Formatted
+                              && acceptRichText();
+
     // task-message-text-length-limits.md: reject the WHOLE insert rather than truncating it --
     // this is the single funnel every paste/drop path (Ctrl+V, context-menu Paste, middle-click
     // paste, a text drop) reaches, per this override's own class-level doc comment, so one check
@@ -4794,7 +4800,7 @@ void EnhancedTextEdit::insertFromMimeData(const QMimeData* source)
     // codepoint count, enforced server-side of this widget, is what actually decides).
     if (maxLength()>0)
     {
-        const auto incomingLength=source->text().length();
+        const auto incomingLength=pasteSource ? chatMarkdown.length() : source->text().length();
         // characterCount() counts the implicit trailing paragraph separator as one character;
         // subtracted here so an empty document reads as length 0, not 1.
         const auto currentLength=document()->characterCount()-1;
@@ -4822,7 +4828,25 @@ void EnhancedTextEdit::insertFromMimeData(const QMimeData* source)
     cursor.beginEditBlock();
 
     const auto insertStart=cursor.selectionStart();
-    QTextEdit::insertFromMimeData(source);
+    if (pasteSource)
+    {
+        insertPlainText(chatMarkdown);
+    }
+    else if (pasteFormatted)
+    {
+        // the same import loadText() does
+        QTextDocument imported;
+        imported.setMarkdown(markdownWithParagraphPerLine(chatMarkdown));
+        convertCodeBlocksToText(&imported);
+        auto target=textCursor();
+        target.insertFragment(QTextDocumentFragment(&imported));
+        setTextCursor(target);
+        ensureCursorVisible();
+    }
+    else
+    {
+        QTextEdit::insertFromMimeData(source);
+    }
     const auto insertEnd=textCursor().position();
 
     // The insert's own edit block is CLOSED before anything below looks at the result, and that
@@ -6498,6 +6522,7 @@ void MessageEditor::updateMessageEditingMode()
         case (MessageEditingMode::Wysiwyg):
         {
             pimpl->editor->setAcceptRichText(true);
+            pimpl->editor->setChatMarkdownPaste(EnhancedTextEdit::ChatMarkdownPaste::Formatted);
             // See loadText()'s own note: without this the Markdown-mode round trip silently
             // folds every typed line break into a space.
             pimpl->editor->setMarkdown(markdownWithParagraphPerLine(src));
@@ -6523,6 +6548,9 @@ void MessageEditor::updateMessageEditingMode()
         case (MessageEditingMode::Plaintext):
         {
             pimpl->editor->setAcceptRichText(false);
+            pimpl->editor->setChatMarkdownPaste(to==MessageEditingMode::Markdown
+                                                    ? EnhancedTextEdit::ChatMarkdownPaste::Source
+                                                    : EnhancedTextEdit::ChatMarkdownPaste::Plain);
             pimpl->editor->setPlainText(src);
             break;
         }
@@ -6831,6 +6859,172 @@ MessageEditorFormatState MessageEditor::currentFormatState() const
     }
 
     return state;
+}
+
+//--------------------------------------------------------------------------
+
+namespace {
+
+bool isCodeFormat(const QTextBlockFormat& format)
+{
+    return format.hasProperty(QTextFormat::BlockCodeFence)
+        || !format.stringProperty(QTextFormat::BlockCodeLanguage).isEmpty()
+        || format.nonBreakableLines();
+}
+
+/** @brief Turn the links a chat renderer added on its own back into plain text.
+ *
+ * @param forHtml Another application can open neither a mention nor a host's own scheme, so for
+ *  HTML every such link goes. In markdown a mention of a user by id stays: the editor reads it.
+ */
+void unwrapRendererLinks(QTextDocument* document, bool forHtml)
+{
+    struct Run
+    {
+        int start;
+        int length;
+        QString text;
+        QTextCharFormat format;
+    };
+    std::vector<Run> runs;
+
+    const auto schemes=chatClipboardAutoLinkSchemes();
+    for (auto block=document->begin(); block.isValid() && block!=document->end();
+         block=block.next())
+    {
+        for (auto it=block.begin(); !it.atEnd(); ++it)
+        {
+            const auto fragment=it.fragment();
+            if (!fragment.isValid())
+            {
+                continue;
+            }
+            auto format=fragment.charFormat();
+            if (!format.isAnchor() || format.isImageFormat())
+            {
+                continue;
+            }
+
+            const auto href=format.anchorHref();
+            auto text=fragment.text();
+            const auto scheme=href.section(QLatin1Char(':'),0,0);
+            bool unwrap=schemes.contains(scheme,Qt::CaseInsensitive);
+            if (isMentionHref(href))
+            {
+                // a typed "@user" has '@' right after the scheme, a mention by id never does
+                unwrap=forHtml || href.mid(scheme.size()+1).startsWith(QLatin1Char('@'));
+            }
+            else if (!unwrap && !forHtml)
+            {
+                const auto ellipsis=text.indexOf(QChar(0x2026));
+                if (text==href || href.endsWith(QStringLiteral("://")+text))
+                {
+                    unwrap=true;
+                }
+                else if (ellipsis>0 && href.startsWith(text.left(ellipsis))
+                         && href.endsWith(text.mid(ellipsis+1)))
+                {
+                    // a long URL shown elided
+                    text=href;
+                    unwrap=true;
+                }
+            }
+            if (!unwrap)
+            {
+                continue;
+            }
+
+            format.setAnchor(false);
+            format.clearProperty(QTextFormat::AnchorHref);
+            format.clearProperty(QTextFormat::ForegroundBrush);
+            format.clearProperty(QTextFormat::FontUnderline);
+            format.clearProperty(QTextFormat::TextUnderlineStyle);
+            runs.push_back(Run{fragment.position(),fragment.length(),text,format});
+        }
+    }
+
+    // back to front: replacing an elided URL shifts every later position
+    for (auto run=runs.rbegin(); run!=runs.rend(); ++run)
+    {
+        QTextCursor cursor(document);
+        cursor.setPosition(run->start);
+        cursor.setPosition(run->start+run->length,QTextCursor::KeepAnchor);
+        cursor.insertText(run->text,run->format);
+    }
+}
+
+//! Drop the theme's paint: text copied from a dark theme must not paste as light-on-white.
+void stripThemeColors(QTextDocument* document)
+{
+    QTextCursor cursor(document);
+    for (auto block=document->begin(); block.isValid() && block!=document->end();
+         block=block.next())
+    {
+        std::vector<std::pair<int,int>> ranges;
+        for (auto it=block.begin(); !it.atEnd(); ++it)
+        {
+            const auto fragment=it.fragment();
+            if (fragment.isValid())
+            {
+                ranges.emplace_back(fragment.position(),fragment.length());
+            }
+        }
+        for (const auto& range : ranges)
+        {
+            cursor.setPosition(range.first);
+            cursor.setPosition(range.first+range.second,QTextCursor::KeepAnchor);
+            auto format=cursor.charFormat();
+            format.clearProperty(QTextFormat::ForegroundBrush);
+            format.clearProperty(QTextFormat::BackgroundBrush);
+            format.clearProperty(QTextFormat::FontPointSize);
+            cursor.setCharFormat(format);
+        }
+    }
+}
+
+} // anonymous namespace
+
+//--------------------------------------------------------------------------
+
+ChatClipboardText MessageEditor::selectionClipboardText(const QTextCursor& cursor)
+{
+    ChatClipboardText result;
+    if (!cursor.hasSelection())
+    {
+        return result;
+    }
+    result.plain=plainTextWithEmoji(cursor);
+
+    const auto startBlock=cursor.document()->findBlock(cursor.selectionStart());
+    const bool oneBlock=startBlock==cursor.document()->findBlock(cursor.selectionEnd());
+    const auto startFormat=startBlock.blockFormat();
+    if (oneBlock && isCodeFormat(startFormat))
+    {
+        return result;
+    }
+
+    QTextDocument selection;
+    QTextCursor target(&selection);
+    target.insertFragment(cursor.selection());
+    // a fragment starting inside a block does not always bring that block's format along
+    if (isCodeFormat(startFormat) || startFormat.headingLevel()>0
+        || startFormat.hasProperty(QTextFormat::BlockQuoteLevel))
+    {
+        QTextCursor first(selection.begin());
+        first.mergeBlockFormat(startFormat);
+    }
+
+    std::unique_ptr<QTextDocument> forHtml(selection.clone());
+    unwrapRendererLinks(forHtml.get(),true);
+    replaceEmojiImagesForExport(forHtml.get(),false);
+    stripThemeColors(forHtml.get());
+    result.html=forHtml->toHtml();
+
+    unwrapRendererLinks(&selection,false);
+    convertCodeBlocksToText(&selection);
+    result.markdown=wysiwygMarkdown(&selection).trimmed();
+
+    return result;
 }
 
 //--------------------------------------------------------------------------

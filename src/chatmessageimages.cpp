@@ -119,6 +119,7 @@ class ChatMessageImages_p
         // first non-empty setComment() -- see ensureComment()), and the flag must still apply once
         // it is.
         bool commentCopyable=false;
+        bool commentMarkdownSource=false;
 
         // Same lazy-creation caching as commentCopyable above -- setOwnContextMenuEnabled() may
         // likewise be called before the comment widget exists.
@@ -564,6 +565,7 @@ ChatMessageText* ChatMessageImages::ensureComment()
     {
         pimpl->comment=new ChatMessageText(this);
         pimpl->comment->setVisible(false);
+        pimpl->comment->setMarkdownSource(pimpl->commentMarkdownSource);
         if (chatMessage()!=nullptr)
         {
             // The comment must stay a child of THIS widget: layoutChildren() positions it in
@@ -960,6 +962,25 @@ void ChatMessageImages::setCopyable(bool enable)
     {
         pimpl->comment->setCopyable(enable);
     }
+}
+
+//--------------------------------------------------------------------------
+
+void ChatMessageImages::setMarkdownSource(bool enable)
+{
+    // kept for a comment widget created later, see ensureComment()
+    pimpl->commentMarkdownSource=enable;
+    if (pimpl->comment!=nullptr)
+    {
+        pimpl->comment->setMarkdownSource(enable);
+    }
+}
+
+//--------------------------------------------------------------------------
+
+ChatClipboardText ChatMessageImages::selectedClipboardText() const
+{
+    return (pimpl->comment!=nullptr) ? pimpl->comment->selectedClipboardText() : ChatClipboardText{};
 }
 
 //--------------------------------------------------------------------------

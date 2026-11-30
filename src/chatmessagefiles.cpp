@@ -592,6 +592,20 @@ void ChatMessageFiles::setCopyable(bool enable)
 
 //--------------------------------------------------------------------------
 
+void ChatMessageFiles::setMarkdownSource(bool enable)
+{
+    pimpl->comment->setMarkdownSource(enable);
+}
+
+//--------------------------------------------------------------------------
+
+ChatClipboardText ChatMessageFiles::selectedClipboardText() const
+{
+    return pimpl->comment->selectedClipboardText();
+}
+
+//--------------------------------------------------------------------------
+
 void ChatMessageFiles::setOwnContextMenuEnabled(bool enable)
 {
     pimpl->comment->setOwnContextMenuEnabled(enable);
