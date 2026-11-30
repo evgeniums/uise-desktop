@@ -1291,6 +1291,10 @@ class UISE_DESKTOP_EXPORT MessageEditor : public AbstractMessageEditor
          * already at the caret but never baking a colour -- link colour is the viewer's job
          * (ChatMessageTextBrowser::applyLinkStyle()), not this editor's.
          *
+         * A url with no scheme gets one in the link destination: "mailto:" for an email address,
+         * "https://" otherwise. The renderer drops a scheme-less anchor. A url that already names
+         * a scheme is stored as is; the visible text is never rewritten.
+         *
          * If linkRequested()'s own selection is still in force (either the user's own selection,
          * or the whole existing link run the editor selected before emitting the signal for an
          * "edit" case), that selection is REPLACED by url/title; otherwise the link is inserted

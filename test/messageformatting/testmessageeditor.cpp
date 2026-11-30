@@ -36,6 +36,7 @@ You may select, at your option, one of the above-listed licenses.
 #include <boost/test/unit_test.hpp>
 
 #include <utility>
+#include <vector>
 
 #include <QSignalSpy>
 #include <QApplication>
@@ -3364,6 +3365,55 @@ BOOST_AUTO_TEST_CASE(TestInsertLinkEmptyTitleUsesUrl)
                 editor.text(TextFormat::Markdown).trimmed(),
                 QStringLiteral("[https://example.com](https://example.com)")
             );
+        }
+    );
+}
+
+BOOST_AUTO_TEST_CASE(TestInsertLinkAddsMissingScheme)
+{
+    TestThread::instance()->execGuiThread(
+        [&]()
+        {
+            const auto exported=[](const QString& url, const QString& title, MessageEditingMode mode)
+            {
+                MessageEditor editor;
+                editor.setMessageEditingMode(mode);
+                editor.insertLink(url,title);
+                return editor.text(TextFormat::Markdown).trimmed();
+            };
+
+            for (auto mode : {MessageEditingMode::Wysiwyg,MessageEditingMode::Markdown})
+            {
+                UISE_TEST_CHECK_EQUAL_QSTR(
+                    exported(QStringLiteral("example.com"),QStringLiteral("Example"),mode),
+                    QStringLiteral("[Example](https://example.com)")
+                );
+            }
+
+            // No title: the visible text stays as typed.
+            UISE_TEST_CHECK_EQUAL_QSTR(
+                exported(QStringLiteral("example.com"),QString{},MessageEditingMode::Markdown),
+                QStringLiteral("[example.com](https://example.com)")
+            );
+
+            const std::vector<std::pair<QString,QString>> hrefs{
+                {QStringLiteral("www.example.com/a?b=c"),QStringLiteral("https://www.example.com/a?b=c")},
+                {QStringLiteral("//example.com"),QStringLiteral("https://example.com")},
+                {QStringLiteral("localhost:8080/x"),QStringLiteral("https://localhost:8080/x")},
+                {QStringLiteral("user@example.com"),QStringLiteral("mailto:user@example.com")},
+                {QStringLiteral("http://example.com"),QStringLiteral("http://example.com")},
+                {QStringLiteral("mailto:a@example.com"),QStringLiteral("mailto:a@example.com")},
+                {QStringLiteral("tel:+123"),QStringLiteral("tel:+123")},
+                {QStringLiteral("tel:123"),QStringLiteral("tel:123")},
+                {QStringLiteral("mailto:1@example.com"),QStringLiteral("mailto:1@example.com")}
+            };
+            for (const auto& item : hrefs)
+            {
+                UISE_TEST_CHECK_EQUAL_QSTR(
+                    exported(item.first,QStringLiteral("T"),MessageEditingMode::Markdown),
+                    QStringLiteral("[T](")+item.second+QLatin1Char(')')
+                );
+            }
         }
     );
 }

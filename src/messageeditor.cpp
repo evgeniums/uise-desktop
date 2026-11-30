@@ -2093,6 +2093,48 @@ bool isLinkFormat(const QTextCharFormat& format)
     return format.isAnchor() && !isMentionHref(format.anchorHref());
 }
 
+/**
+ * @brief The href insertLink() stores for a URL as the user typed it.
+ *
+ * markdownToHtml() drops an anchor whose href has no scheme (see
+ * MarkdownRenderOptions::allowedLinkSchemes), so a bare "example.com" under a title would reach
+ * the reader as plain text. A URL that names a scheme is returned as is, allowed or not: that
+ * decision stays the renderer's.
+ */
+QString normalizeLinkHref(const QString& url)
+{
+    const auto href=url.trimmed();
+    if (href.isEmpty())
+    {
+        return href;
+    }
+
+    // "(?!\d)": the colon of "localhost:8080" or "example.com:8080/x" introduces a port, not
+    // the end of a scheme. "tel:" and "mailto:" are named separately because what follows them may
+    // start with a digit.
+    static const QRegularExpression schemeRe(
+        QStringLiteral("^(?:tel:|mailto:|[A-Za-z][A-Za-z0-9+.\\-]*:(?!\\d))"),
+        QRegularExpression::CaseInsensitiveOption
+    );
+    if (schemeRe.match(href).hasMatch())
+    {
+        return href;
+    }
+
+    if (href.startsWith(QStringLiteral("//")))
+    {
+        return QStringLiteral("https:")+href;
+    }
+
+    static const QRegularExpression emailRe(QStringLiteral("^[^\\s/@:]+@[^\\s/@:]+\\.[^\\s/@:]+$"));
+    if (emailRe.match(href).hasMatch())
+    {
+        return QStringLiteral("mailto:")+href;
+    }
+
+    return QStringLiteral("https://")+href;
+}
+
 //! Which side of cursor.position() an anchor-run walk looks at -- see selectAnchorRun().
 enum class AnchorRunSide
 {
@@ -8041,14 +8083,20 @@ void MessageEditor::insertLink(const QString& url, const QString& title)
     {
         return;
     }
+    // The visible text stays as typed; only the destination gets a scheme.
     const auto displayTitle=title.isEmpty() ? url : title;
+    const auto href=normalizeLinkHref(url);
+    if (href.isEmpty())
+    {
+        return;
+    }
 
     if (messageEditingMode()==MessageEditingMode::Markdown)
     {
         // Markdown mode's document IS source text -- a literal insert, no escaping, same
         // philosophy as applySourceIndentStep()'s own "Markdown mode edits source" rule.
         auto cursor=pimpl->editor->textCursor();
-        cursor.insertText(QLatin1Char('[')+displayTitle+QStringLiteral("](")+url+QLatin1Char(')'));
+        cursor.insertText(QLatin1Char('[')+displayTitle+QStringLiteral("](")+href+QLatin1Char(')'));
         pimpl->editor->setTextCursor(cursor);
         finishFormatAction();
         return;
@@ -8075,7 +8123,7 @@ void MessageEditor::insertLink(const QString& url, const QString& title)
     auto cursor=pimpl->editor->textCursor();
     auto format=cursor.charFormat();
     format.setAnchor(true);
-    format.setAnchorHref(url);
+    format.setAnchorHref(href);
     // Deliberately no colour set here -- measured that setMarkdown()'s own importer bakes
     // foreground=#0000ff onto an anchor, and this editor must not do the same: link colour is
     // the viewer's job (ChatMessageTextBrowser::applyLinkStyle()), same rule already applied to
