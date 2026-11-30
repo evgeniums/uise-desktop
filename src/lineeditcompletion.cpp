@@ -64,6 +64,11 @@ LineEditCompletion::LineEditCompletion(QLineEdit* edit, QWidget* listParent, QCh
     m_list->setFrameShape(QFrame::NoFrame);
     // the line keeps the keyboard; a click on a row picks it and does not move the focus
     m_list->setFocusPolicy(Qt::NoFocus);
+    // NoFocus alone does not keep the focus in the line: before a press is delivered, Qt walks up from the clicked widget
+    // and focuses the first ancestor that takes click focus, and the FocusOut closes the list before the release reaches
+    // the row. The walk stops at a widget whose focus proxy has the focus: the viewport's proxy is the list, the list's
+    // is the line.
+    m_list->setFocusProxy(edit);
     m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_list->setSelectionMode(QAbstractItemView::SingleSelection);
     m_list->setEditTriggers(QAbstractItemView::NoEditTriggers);

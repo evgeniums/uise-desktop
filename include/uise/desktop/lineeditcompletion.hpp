@@ -50,7 +50,8 @@ namespace uise {
  * the candidates of the word; its answer (possibly later, possibly never) fills a list that opens under the line. The list never
  * takes the keyboard focus: the line keeps it, and while the list is open the line's keys are taken -- Up and Down move the
  * selection, Enter and Tab pick the selected candidate, Escape closes the list and is NOT seen by anything else (so a page that
- * closes on Escape stays open), every other key is the line's own. A click on a row picks it.
+ * closes on Escape stays open), every other key is the line's own. A click on a row picks it: the list's focus proxy is the
+ * line, so the click does not take the focus away from it.
  *
  * A pick replaces the whole word with the candidate, puts the caret after it (and a space, when the word was the end of the text),
  * closes the list and emits accepted(). The text is changed with setText(), which emits no textEdited(): it never asks again.

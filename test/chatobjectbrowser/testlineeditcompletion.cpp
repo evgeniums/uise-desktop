@@ -449,6 +449,10 @@ BOOST_AUTO_TEST_CASE(TestAClickPicks)
             auto* list=f.host->findChild<QListWidget*>("completionList");
             UISE_TEST_REQUIRE(list!=nullptr);
             UISE_TEST_CHECK_EQUAL(list->count(),2);
+            // The signal emitted below skips what a real click does first: Qt gives click focus, and a FocusOut of the line
+            // would close the list before the row is reached. The focus proxy is what keeps the focus in the line.
+            UISE_TEST_CHECK(list->focusPolicy()==Qt::NoFocus);
+            UISE_TEST_CHECK(list->focusProxy()==f.edit);
             list->itemClicked(list->item(1));
             UISE_TEST_CHECK_EQUAL_QSTR(f.edit->text(),QStringLiteral("#trip "));
             UISE_TEST_CHECK(!f.completion->isOpen());
