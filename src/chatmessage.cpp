@@ -1046,7 +1046,7 @@ int ChatSeparatorSection::maxTextWidth() const noexcept
 
 bool ChatSeparatorSection::isTextWrapped() const
 {
-    return type()==QLatin1String(TypeInfo) || type()==QLatin1String(TypeFloor);
+    return type()==QLatin1String(TypeInfo) || type()==QLatin1String(TypeFloor) || type()==QLatin1String(TypeBoundary);
 }
 
 //--------------------------------------------------------------------------

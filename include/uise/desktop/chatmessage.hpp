@@ -51,8 +51,8 @@ class UISE_DESKTOP_EXPORT ChatSeparatorSection : public AbstractChatSeparatorSec
 {
     Q_OBJECT
 
-    //! The widest line of the text of a section that wraps (TypeInfo, TypeFloor), in pixels. A narrower section
-    //! wraps to its own width.
+    //! The widest line of the text of a section that wraps (TypeInfo, TypeFloor, TypeBoundary), in pixels. A narrower
+    //! section wraps to its own width.
     Q_PROPERTY(int maxTextWidth READ maxTextWidth WRITE setMaxTextWidth)
 
     public:
