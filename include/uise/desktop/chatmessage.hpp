@@ -51,7 +51,13 @@ class UISE_DESKTOP_EXPORT ChatSeparatorSection : public AbstractChatSeparatorSec
 {
     Q_OBJECT
 
+    //! The widest line of the text of a section that wraps (TypeInfo, TypeFloor), in pixels. A narrower section
+    //! wraps to its own width.
+    Q_PROPERTY(int maxTextWidth READ maxTextWidth WRITE setMaxTextWidth)
+
     public:
+
+        constexpr static const int DefaultMaxTextWidth=480;
 
         explicit ChatSeparatorSection(QWidget* parent=nullptr);
 
@@ -81,7 +87,22 @@ class UISE_DESKTOP_EXPORT ChatSeparatorSection : public AbstractChatSeparatorSec
 
         QWidget* clickableWidget() override;
 
+        void setMaxTextWidth(int width);
+        int maxTextWidth() const noexcept;
+
+        QSize minimumSizeHint() const override;
+
+        bool eventFilter(QObject* watched, QEvent* event) override;
+
+    protected:
+
+        void resizeEvent(QResizeEvent* event) override;
+
     private:
+
+        //! A section that reads as a sentence wraps it, the others show it on one line. Set the type before the text.
+        bool isTextWrapped() const;
+        void updateText();
 
         std::unique_ptr<ChatSeparatorSection_p> pimpl;
 };

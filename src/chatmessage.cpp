@@ -43,6 +43,7 @@ You may select, at your option, one of the above-listed licenses.
 #include <QStyle>
 #include <QSpacerItem>
 #include <QBoxLayout>
+#include <QTextLayout>
 
 #include <uise/desktop/style.hpp>
 #include <uise/desktop/avatarbutton.hpp>
@@ -81,6 +82,28 @@ class SectionsLayout : public QVBoxLayout
             QVBoxLayout::setGeometry(r);
         }
 };
+
+//! \a text broken into lines no wider than \a width, between words where possible and inside a word otherwise.
+QString wrapText(QString text, const QFont& font, int width)
+{
+    text.replace(QLatin1Char('\n'),QLatin1Char(' '));
+
+    QTextLayout layout(text,font);
+    QTextOption option;
+    option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+    layout.setTextOption(option);
+
+    QStringList lines;
+    layout.beginLayout();
+    for (auto line=layout.createLine(); line.isValid(); line=layout.createLine())
+    {
+        line.setLineWidth(width);
+        lines.append(text.mid(line.textStart(),line.textLength()).trimmed());
+    }
+    layout.endLayout();
+
+    return lines.join(QLatin1Char('\n'));
+}
 
 //! Slack subtracted from the negotiation budget in AbstractChatMessageContent::
 //! updateBubbleWidth() before asking sections for their width hints, so a section's
@@ -860,6 +883,12 @@ class ChatSeparatorSection_p
 
         QFrame* rightLine=nullptr;
 
+        //! The text as set, without the line breaks of a wrapping section.
+        QString text;
+        int maxTextWidth=ChatSeparatorSection::DefaultMaxTextWidth;
+        //! Until the first resize the width of the section means nothing, and the text wraps at maxTextWidth.
+        bool resized=false;
+
         QFrame* makeHLine(QWidget* parent, const QString& name) const;
 };
 
@@ -910,6 +939,9 @@ ChatSeparatorSection::ChatSeparatorSection(QWidget* parent)
     );
 
     setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
+
+    // The lines of a wrapping section are measured with the label's font, which the style sheet sets later.
+    pimpl->button->textLabel()->installEventFilter(this);
 
     // Applies the (non-clickable) default to the chip's ripple and cursor too.
     setClickable(pimpl->clickable);
@@ -984,14 +1016,113 @@ bool ChatSeparatorSection::isHLineVisible() const
 
 void ChatSeparatorSection::setText(const QString& text)
 {
-    pimpl->button->setText(text);
+    pimpl->text=text;
+    updateText();
 }
 
 //--------------------------------------------------------------------------
 
 QString ChatSeparatorSection::text() const
 {
-    return pimpl->button->text();
+    return pimpl->text;
+}
+
+//--------------------------------------------------------------------------
+
+void ChatSeparatorSection::setMaxTextWidth(int width)
+{
+    pimpl->maxTextWidth=width;
+    updateText();
+}
+
+//--------------------------------------------------------------------------
+
+int ChatSeparatorSection::maxTextWidth() const noexcept
+{
+    return pimpl->maxTextWidth;
+}
+
+//--------------------------------------------------------------------------
+
+bool ChatSeparatorSection::isTextWrapped() const
+{
+    return type()==QLatin1String(TypeInfo) || type()==QLatin1String(TypeFloor);
+}
+
+//--------------------------------------------------------------------------
+
+void ChatSeparatorSection::updateText()
+{
+    if (!isTextWrapped())
+    {
+        pimpl->button->setText(pimpl->text);
+        return;
+    }
+
+    auto* label=pimpl->button->textLabel();
+    // A name or a title in the sentence must not be read as rich text, which would also drop the line breaks.
+    label->setTextFormat(Qt::PlainText);
+    label->setAlignment(Qt::AlignCenter);
+
+    int width=pimpl->maxTextWidth;
+    if (pimpl->resized)
+    {
+        // a pixel or two for the rounding of the text metrics
+        constexpr int Slack=2;
+        const int available=this->width()
+                            -horizontalTotalMargin(this)
+                            -horizontalTotalMargin(pimpl->content)
+                            -horizontalTotalMargin(pimpl->button)
+                            -horizontalTotalMargin(label)
+                            -Slack;
+        width=std::min(width,available);
+    }
+
+    const auto wrapped=width>0 ? wrapText(pimpl->text,label->font(),width) : pimpl->text;
+    if (wrapped!=pimpl->button->text())
+    {
+        pimpl->button->setText(wrapped);
+        updateGeometry();
+    }
+}
+
+//--------------------------------------------------------------------------
+
+QSize ChatSeparatorSection::minimumSizeHint() const
+{
+    auto size=AbstractChatSeparatorSection::minimumSizeHint();
+    if (isTextWrapped())
+    {
+        // The section must be able to get narrower than its lines are now, to wrap them again. With the width of the
+        // pill as its minimum it would hold the whole message list that wide.
+        size.setWidth(0);
+    }
+    return size;
+}
+
+//--------------------------------------------------------------------------
+
+void ChatSeparatorSection::resizeEvent(QResizeEvent* event)
+{
+    AbstractChatSeparatorSection::resizeEvent(event);
+
+    const bool first=!pimpl->resized;
+    pimpl->resized=true;
+    if (isTextWrapped() && (first || event->size().width()!=event->oldSize().width()))
+    {
+        updateText();
+    }
+}
+
+//--------------------------------------------------------------------------
+
+bool ChatSeparatorSection::eventFilter(QObject* watched, QEvent* event)
+{
+    if (event->type()==QEvent::FontChange && watched==pimpl->button->textLabel() && isTextWrapped())
+    {
+        updateText();
+    }
+    return AbstractChatSeparatorSection::eventFilter(watched,event);
 }
 
 //--------------------------------------------------------------------------

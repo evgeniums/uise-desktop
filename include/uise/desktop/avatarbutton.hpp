@@ -78,6 +78,12 @@ class UISE_DESKTOP_EXPORT AvatarButton : public QFrame
         void setText(const QString& text);
         QString text() const;
 
+        //! The label setText() writes to.
+        QLabel* textLabel() const noexcept
+        {
+            return m_text;
+        }
+
         void setTailSvgIcon(std::shared_ptr<SvgIcon> icon);
         std::shared_ptr<SvgIcon> tailSvgIcon() const;
 
