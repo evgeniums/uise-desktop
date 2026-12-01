@@ -443,13 +443,22 @@ int ReplyPreview::reservedWidth() const
 
 int ReplyPreview::quoteLabelWidth() const
 {
+    return qMax(0,quoteBlockWidth()-reservedWidth());
+}
+
+//--------------------------------------------------------------------------
+
+int ReplyPreview::quoteBlockWidth() const
+{
     // Before any bubble has negotiated a width (the very first frame), assume the widest this
     // block ever gets -- the same cap contentWidthHint() applies -- rather than wrapping against
     // nothing; setContentMaxWidth() corrects it as soon as the real width is known.
-    auto total=pimpl->contentMaxWidth>0
-                   ? pimpl->contentMaxWidth
-                   : (maxWidthHint()>0 ? maxWidthHint() : DefaultReplyMaxWidthHint);
-    return qMax(0,total-reservedWidth());
+    const auto available=pimpl->contentMaxWidth>0
+                             ? pimpl->contentMaxWidth
+                             : (maxWidthHint()>0 ? maxWidthHint() : DefaultReplyMaxWidthHint);
+    const auto hint=contentWidthHint(available);
+    // 0 means maxWidthHint() is disabled: the block takes whatever the bubble gives it.
+    return hint>0 ? hint : available;
 }
 
 //--------------------------------------------------------------------------
@@ -461,10 +470,13 @@ void ReplyPreview::updateQuoteHeight()
         // Drop a stale pin left over from when it WAS shown, so the next time starts unconstrained.
         pimpl->quoteText->setMinimumHeight(0);
         pimpl->quoteText->setMaximumHeight(QWIDGETSIZE_MAX);
+        pimpl->textColumn->setMinimumWidth(0);
         return;
     }
 
     const auto width=quoteLabelWidth();
+    // Never exceeds the maximum setContentMaxWidth() gave the column, see quoteBlockWidth().
+    pimpl->textColumn->setMinimumWidth(width);
     const auto height=pimpl->quoteText->heightForWidth(width);
     if (height>=0)
     {

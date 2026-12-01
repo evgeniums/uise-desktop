@@ -126,9 +126,16 @@ class UISE_DESKTOP_EXPORT ReplyPreview : public AbstractReplyPreview
         int reservedWidth() const;
         int quoteLabelWidth() const;
 
+        //! Width of the whole block while the full quote is shown -- the same figure
+        //! contentWidthHint() reports to the bubble for the negotiated maximum.
+        int quoteBlockWidth() const;
+
         //! Re-derives the quote label's fixed height for quoteLabelWidth(): its own
         //! heightForWidth(), so the block's sizeHint() -- all a bubble ever reads -- already
-        //! includes every wrapped line. No-op while the full quote isn't shown.
+        //! includes every wrapped line. Also pins the text column's minimum width to that same
+        //! width: a bubble lays this block out left-aligned at its sizeHint width, which the
+        //! wrapped label adds nothing to, so without the pin the quote would be wrapped narrower
+        //! than measured and clipped at the bottom. Releases both pins while the full quote isn't shown.
         void updateQuoteHeight();
 
         std::unique_ptr<ReplyPreview_p> pimpl;

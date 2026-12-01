@@ -61,6 +61,27 @@ namespace uise {
 
 namespace {
 
+//! The vertical layout of a bubble's sections: they are never laid out in less than their own
+//! natural height. A bubble is deliberately resized a few pixels SHORTER than that, to trim the
+//! empty margin under the trailing section's last line (a negative m_bottomExtraHeight, see
+//! AbstractChatMessageContent::setMaximumBubbleWidth()). A plain QBoxLayout takes such a shortfall
+//! from its TALLEST items, whichever they are -- e.g. a reply block with a long quote, clipping its
+//! last line. Here the shortfall runs past the bubble's bottom edge instead, so it only ever cuts
+//! what is at the bottom of the trailing section.
+class SectionsLayout : public QVBoxLayout
+{
+    public:
+
+        using QVBoxLayout::QVBoxLayout;
+
+        void setGeometry(const QRect& rect) override
+        {
+            auto r=rect;
+            r.setHeight(std::max(r.height(),sizeHint().height()));
+            QVBoxLayout::setGeometry(r);
+        }
+};
+
 //! Slack subtracted from the negotiation budget in AbstractChatMessageContent::
 //! updateBubbleWidth() before asking sections for their width hints, so a section's
 //! own rounding/frame width never pushes the bubble a pixel or two past forMaxWidthIn.
@@ -1046,7 +1067,7 @@ void ChatSeparator::doInsertSection(AbstractChatSeparatorSection* section, int i
 ChatMessageContent::ChatMessageContent(QWidget* parent)
     : AbstractChatMessageContent(parent)
 {
-    m_layout=Layout::vertical(this);
+    m_layout=Layout::create<SectionsLayout>(this);
     setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Fixed);
 }
 
