@@ -1,17 +1,35 @@
 /*
     Light-theme colours layered on top of the base resources/style/messagetext.css -- see
     task-message-formatting-plan.md, Stage 1.
+
+    Translucent rather than solid greys (except pre), as in dark/messagetext.css.
 */
 
+code {
+    background-color: rgba(0,0,0,0.06);
+}
+
+/* OPAQUE, unlike everything else here: ChatMessageTextBrowser::paintEvent() paints the padded slab
+   from this brush and Qt then paints the block's own text-hugging background over it, so a
+   translucent colour would be blended twice and the text area would come out darker than the
+   padding around it. */
 pre {
     background-color: #F2F2F2;
 }
 
+pre code {
+    background-color: transparent;
+}
+
 blockquote {
-    border-left: 3px solid #CCCCCC;
-    color: #666666;
+    border-left: 3px solid rgba(0,0,0,0.25);
+    color: rgba(0,0,0,0.65);
 }
 
 td, th {
-    border: 1px solid #DDDDDD;
+    border: 1px solid rgba(0,0,0,0.14);
+}
+
+th {
+    background-color: rgba(0,0,0,0.04);
 }

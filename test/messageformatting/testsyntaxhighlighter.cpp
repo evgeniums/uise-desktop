@@ -863,6 +863,34 @@ QString wideTableMarkdown()
     );
 }
 
+//! A short key column next to a column holding a full sentence -- the shape of a "Method | Effect"
+//! reference table. The sentence wants far more than any bubble offers on one line, but wrapped
+//! at a readable measure the whole table fits comfortably.
+QString proseColumnTableMarkdown()
+{
+    return QStringLiteral(
+        "| Method | Effect |\n"
+        "|---|---|\n"
+        "| get_logger_config | Returns the persisted logger config as JSON in a logger_config message. |\n"
+        "| set_logger_config | Persists the config under the file setting developer.loggerConfig, then applies it to the live logger. It takes effect immediately and is reloaded on next start. If applying fails, the error is only logged and the call still succeeds, because the config is already saved. |\n"
+    );
+}
+
+//! Five columns, each holding long prose: even with every column brought down to a readable
+//! measure the table cannot fit a narrow bubble, so it must still be pinned (and scroll).
+QString manyProseColumnsTableMarkdown()
+{
+    const QString cell=QStringLiteral(
+        "A sentence long enough to want a hundred characters or more on a single unwrapped line");
+    QString md;
+    md+=QStringLiteral("| One | Two | Three | Four | Five |\n|---|---|---|---|---|\n");
+    for (int row=0;row<2;++row)
+    {
+        md+=QStringLiteral("| %1 | %1 | %1 | %1 | %1 |\n").arg(cell);
+    }
+    return md;
+}
+
 QTextTable* firstTable(QTextDocument* doc)
 {
     for (auto* frame : doc->rootFrame()->childFrames())
@@ -926,6 +954,78 @@ BOOST_AUTO_TEST_CASE(TestWideTablePinningLeavesParagraphsWrapped)
             auto* doc=browser.document();
             auto paragraphWidth=doc->documentLayout()->blockBoundingRect(doc->firstBlock()).width();
             UISE_TEST_CHECK(paragraphWidth<=static_cast<qreal>(wrapWidth));
+        }
+    );
+}
+
+BOOST_AUTO_TEST_CASE(TestProseColumnTableWrapsWithoutPinning)
+{
+    // A long sentence in one cell must wrap inside its column, not drag the whole table off the
+    // bubble. 480px is narrower than the key column plus a READABLE-width prose column (the table
+    // then missed by a few pixels and still got a scrollbar), but the table fits once the prose
+    // column is squeezed further, so it is neither pinned nor given a scrollbar -- Qt's own column
+    // balancing fills the bubble.
+    TestThread::instance()->execGuiThread(
+        [&]()
+        {
+            Style::instance().applyStyleSheet();
+
+            constexpr int wrapWidth=480;
+
+            ChatMessageTextBrowser browser;
+            browser.setWrapWidth(wrapWidth);
+            browser.setHtmlContent(markdownToHtml(proseColumnTableMarkdown()));
+            browser.setWrapWidth(wrapWidth);
+
+            auto* table=firstTable(browser.document());
+            UISE_TEST_REQUIRE(table!=nullptr);
+
+            auto tableWidth=browser.document()->documentLayout()->frameBoundingRect(table).width();
+            UISE_TEST_CHECK(tableWidth<=static_cast<qreal>(wrapWidth));
+            UISE_TEST_CHECK(browser.horizontalScrollBarPolicy()==Qt::ScrollBarAlwaysOff);
+
+            // The long cell really did wrap.
+            auto longCell=table->cellAt(2,1).firstCursorPosition().block();
+            UISE_TEST_REQUIRE(longCell.layout()!=nullptr);
+            UISE_TEST_CHECK(longCell.layout()->lineCount()>1);
+        }
+    );
+}
+
+BOOST_AUTO_TEST_CASE(TestManyColumnProseTablePinsAtCappedWidth)
+{
+    // Capping prose columns must not turn a genuinely wide table into a squeezed sliver: five
+    // prose columns still do not fit 380px, so the table is pinned and scrolls -- but at the
+    // capped width, not at the width of five unwrapped sentences.
+    TestThread::instance()->execGuiThread(
+        [&]()
+        {
+            Style::instance().applyStyleSheet();
+
+            constexpr int wrapWidth=380;
+
+            ChatMessageTextBrowser browser;
+            browser.setWrapWidth(wrapWidth);
+            browser.setHtmlContent(markdownToHtml(manyProseColumnsTableMarkdown()));
+            browser.setWrapWidth(wrapWidth);
+
+            auto* table=firstTable(browser.document());
+            UISE_TEST_REQUIRE(table!=nullptr);
+            auto pinnedWidth=browser.document()->documentLayout()->frameBoundingRect(table).width();
+            UISE_TEST_CHECK(pinnedWidth>static_cast<qreal>(wrapWidth));
+            UISE_TEST_CHECK(browser.horizontalScrollBarPolicy()==Qt::ScrollBarAsNeeded);
+
+            // The natural width, from a browser that never pins: laid out unconstrained.
+            ChatMessageTextBrowser reference;
+            reference.setWideTableScrollEnabled(false);
+            reference.setWrapWidth(wrapWidth);
+            reference.setHtmlContent(markdownToHtml(manyProseColumnsTableMarkdown()));
+            reference.document()->setTextWidth(-1);
+            auto* referenceTable=firstTable(reference.document());
+            UISE_TEST_REQUIRE(referenceTable!=nullptr);
+            auto naturalWidth=reference.document()->documentLayout()->frameBoundingRect(referenceTable).width();
+
+            UISE_TEST_CHECK(pinnedWidth<naturalWidth*0.75);
         }
     );
 }

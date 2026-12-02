@@ -1127,13 +1127,15 @@ class HtmlWriter
 
         void writeTable(QTextTable* table)
         {
-            // A table directly after a PARAGRAPH gets 3px of top margin, inline. Measured on
-            // white, counting the empty rows between one element's last ink and the next's
-            // first: two adjacent tables sit 9 rows apart with no styling at all -- the table
-            // frame's own spacing -- and 9 is the distance wanted everywhere. A paragraph's
-            // margin-bottom is 6px, so text sat 6 rows above a table and read as flush. 3px is
-            // exactly the difference, and it scales one row per pixel (2px measured 8, 4px
-            // measured 10).
+            // A table directly after a PARAGRAPH gets 1px of top margin, inline. Measured on
+            // white (when the paragraph margin was 6px), counting the empty rows between one
+            // element's last ink and the next's first: two adjacent tables sit 9 rows apart with
+            // no styling at all -- the table frame's own spacing -- and 9 is the distance wanted
+            // everywhere. A paragraph's margin-bottom was 6px, so text sat 6 rows above a table
+            // and read as flush; 3px was exactly the difference, and it scales one row per pixel
+            // (2px measured 8, 4px measured 10). The paragraph margin is now 8px, so the
+            // difference is 1px. NOT re-measured with the paragraph line-height added in
+            // messagetext.css -- confirm by eye in demo/messageformatting.
             //
             // Inline, and on the TABLE, because nothing else can express it. Qt's CSS subset has
             // no sibling selector; an inline margin-bottom on the preceding <p> is ignored
@@ -1149,7 +1151,7 @@ class HtmlWriter
             // Keep in step with `p { margin-bottom }` in messagetext.css: this is 9 minus that.
             if (m_html.endsWith(QStringLiteral("</p>")))
             {
-                m_html+=QStringLiteral("<table style=\"margin-top:3px\">");
+                m_html+=QStringLiteral("<table style=\"margin-top:1px\">");
             }
             else
             {

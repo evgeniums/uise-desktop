@@ -672,12 +672,13 @@ BOOST_AUTO_TEST_CASE(TestEmptyParagraphIsNotRendered)
 BOOST_AUTO_TEST_CASE(TestTableAfterParagraphGetsInlineTopMargin)
 {
     // Measured on white, counting empty rows between one element's last ink and the next's
-    // first: two tables sit 9 rows apart unstyled, a paragraph's 6px margin-bottom left text 6
-    // rows above a table, and Qt's CSS subset has no sibling selector to close that one boundary
-    // -- so writeTable() closes it inline, on the table, and only there. 3px measured as exactly
-    // the difference; a stylesheet margin doubled up between two tables instead (8px -> 25 rows).
+    // first: two tables sit 9 rows apart unstyled, a paragraph's margin-bottom left text above a
+    // table too close, and Qt's CSS subset has no sibling selector to close that one boundary
+    // -- so writeTable() closes it inline, on the table, and only there. The value is 9 minus the
+    // paragraph's margin-bottom (messagetext.css: 8px, so 1px); a stylesheet margin doubled up
+    // between two tables instead (8px -> 25 rows).
     auto afterText=renderMd(QStringLiteral("cc\n\n|1|2|\n|-|-|\n|3|4|"));
-    UISE_TEST_CHECK(afterText.contains(QStringLiteral("</p><table style=\"margin-top:3px\">")));
+    UISE_TEST_CHECK(afterText.contains(QStringLiteral("</p><table style=\"margin-top:1px\">")));
 
     // Two adjacent tables already sit at the wanted distance: neither gets the margin.
     auto adjacent=renderMd(QStringLiteral("|1|2|\n|-|-|\n|3|4|\n\n|5|6|\n|-|-|\n|7|8|"));

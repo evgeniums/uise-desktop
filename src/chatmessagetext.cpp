@@ -77,6 +77,262 @@ namespace uise {
 
 namespace {
 
+//! A column of prose is comfortable to read at about this many characters; wider than that and the
+//! eye loses the next line. A table that has to scroll is pinned with its long columns brought down
+//! to this width (see measureTableWidths()), instead of one long sentence pushing the whole table
+//! off the bubble.
+constexpr int TableColumnReadableChars=40;
+
+//! ...and a long column can be squeezed to about this many characters before the table counts as
+//! not fitting at all. Deciding "does it fit" by the readable width above instead put a scrollbar
+//! on tables that miss it by a few pixels, which Qt would have fitted by wrapping a little more.
+constexpr int TableColumnMinimumChars=20;
+
+//! Per column of `table`, the widest value `measure` returns for any of the column's cell blocks.
+//! A cell that spans columns is skipped: markdown cannot produce one, and its text belongs to no
+//! single column.
+template <typename MeasureT>
+std::vector<qreal> tableColumnWidths(QTextTable* table, MeasureT measure)
+{
+    std::vector<qreal> widths(static_cast<std::size_t>(table->columns()),0);
+    for (int r=0;r<table->rows();++r)
+    {
+        for (int c=0;c<table->columns();++c)
+        {
+            auto cell=table->cellAt(r,c);
+            if (cell.row()!=r || cell.column()!=c || cell.columnSpan()!=1)
+            {
+                continue;
+            }
+            auto& width=widths[static_cast<std::size_t>(c)];
+            for (auto it=cell.begin(); !it.atEnd(); ++it)
+            {
+                auto block=it.currentBlock();
+                if (block.isValid() && block.layout()!=nullptr)
+                {
+                    width=qMax(width,measure(block.layout()));
+                }
+            }
+        }
+    }
+    return widths;
+}
+
+//! Text width used to measure the columns' MINIMUM widths (their longest unbreakable runs).
+//!
+//! It cannot be done in the unconstrained (-1) layout the natural widths come from: with a negative
+//! page width QTextDocumentLayout lays every block out in ManualWrap mode (qtextdocumentlayout.cpp,
+//! layoutBlock(): `document->pageSize().width() < 0`), and in that mode QTextLayout::minimumWidth()
+//! is the WHOLE line -- measured, a 1652px sentence reported a 1652px minimum. Any positive width
+//! keeps wrapping on; one this large still lays every column out at its natural width, so no line
+//! actually wraps and nothing falls back to breaking inside a word.
+constexpr qreal TableMeasureWrappingWidth=1000000;
+
+//! The width a table takes once every column wider than `limit` is brought down to `limit`, but
+//! never below that column's own longest unbreakable run (a long identifier cannot wrap, so it
+//! keeps its width). Cell padding, borders and spacing stay inside `naturalTableWidth` untouched,
+//! because only the difference between a column's natural and limited width is taken off it.
+qreal limitedTableWidth(qreal naturalTableWidth, const std::vector<qreal>& natural,
+                        const std::vector<qreal>& minimum, qreal limit)
+{
+    qreal width=naturalTableWidth;
+    for (std::size_t i=0;i<natural.size();++i)
+    {
+        if (natural[i]<=limit)
+        {
+            continue;
+        }
+        const auto columnMinimum=(i<minimum.size()) ? minimum[i] : natural[i];
+        width-=natural[i]-qMin(natural[i],qMax(columnMinimum,limit));
+    }
+    return qMax<qreal>(width,0);
+}
+
+//! Widths of one table, all measured as the table's own frame width (document margins excluded).
+struct TableWidths
+{
+    //! Every cell on one line.
+    qreal natural=0;
+    //! Long columns brought down to the readable cap: what a table that has to scroll is pinned to.
+    qreal readable=0;
+    //! Long columns squeezed to the minimum: wider than the space available means "does not fit".
+    qreal fit=0;
+};
+
+//! Measure `tables` of `doc` (see TableWidths). Lays the document out at other widths on the way
+//! and restores its text width before returning, so nothing is ever painted in between.
+//! `squeeze` is clamped to `cap`.
+std::vector<TableWidths> measureTableWidths(QTextDocument* doc, const std::vector<QTextTable*>& tables,
+                                            qreal cap, qreal squeeze)
+{
+    squeeze=qMin(squeeze,cap);
+    std::vector<TableWidths> result(tables.size());
+    if (tables.empty())
+    {
+        return result;
+    }
+
+    const auto restoreWidth=doc->textWidth();
+
+    // The width each table WANTS, measured by laying the whole document out unconstrained. Only
+    // the tables' own rects and cells are read back, so the fact that this also unwraps every
+    // paragraph for the duration does not matter.
+    doc->setTextWidth(-1);
+    std::vector<std::vector<qreal>> naturalColumns(tables.size());
+    bool anyColumnOverSqueeze=false;
+    for (std::size_t i=0;i<tables.size();++i)
+    {
+        // frameBoundingRect() first: it is what guarantees every cell's text layout is laid out,
+        // which the column measurement reads.
+        result[i].natural=doc->documentLayout()->frameBoundingRect(tables[i]).width();
+        naturalColumns[i]=tableColumnWidths(tables[i],[](QTextLayout* layout){return layout->maximumWidth();});
+        for (auto width : naturalColumns[i])
+        {
+            anyColumnOverSqueeze=anyColumnOverSqueeze || width>squeeze;
+        }
+    }
+
+    // Minimum widths only matter for a column that is going to be limited, so the second layout
+    // pass is paid only by a document that has one. See TableMeasureWrappingWidth for why it
+    // cannot share the pass above.
+    std::vector<std::vector<qreal>> minimumColumns(tables.size());
+    if (anyColumnOverSqueeze)
+    {
+        doc->setTextWidth(TableMeasureWrappingWidth);
+        for (std::size_t i=0;i<tables.size();++i)
+        {
+            doc->documentLayout()->frameBoundingRect(tables[i]);
+            minimumColumns[i]=tableColumnWidths(tables[i],[](QTextLayout* layout){return layout->minimumWidth();});
+        }
+    }
+    doc->setTextWidth(restoreWidth);
+
+    for (std::size_t i=0;i<tables.size();++i)
+    {
+        result[i].readable=limitedTableWidth(result[i].natural,naturalColumns[i],minimumColumns[i],cap);
+        result[i].fit=limitedTableWidth(result[i].natural,naturalColumns[i],minimumColumns[i],squeeze);
+    }
+    return result;
+}
+
+//! Copy the cell border and background brushes of `from` onto the same cells of `to`.
+//!
+//! For the expanded viewer, whose table is a copy made through QTextDocumentFragment::toHtml(). That
+//! export loses the ALPHA of these colours: cell border colours are written with QColor::name()
+//! (qtextdocument.cpp, QTextHtmlExporter::emitTable()), and a cell background goes out as a `bgcolor`
+//! attribute, which does not read rgba() back. messagetext.css's translucent borders and header tint
+//! therefore came out opaque white and black. The original table still carries the real brushes.
+//! Does nothing unless both tables have the same shape.
+void copyCellBrushes(QTextTable* from, QTextTable* to)
+{
+    if (from->rows()!=to->rows() || from->columns()!=to->columns())
+    {
+        return;
+    }
+    static const int properties[]={
+        QTextFormat::TableCellTopBorderBrush,
+        QTextFormat::TableCellRightBorderBrush,
+        QTextFormat::TableCellBottomBorderBrush,
+        QTextFormat::TableCellLeftBorderBrush,
+        QTextFormat::BackgroundBrush
+    };
+    for (int r=0;r<from->rows();++r)
+    {
+        for (int c=0;c<from->columns();++c)
+        {
+            auto source=from->cellAt(r,c);
+            auto target=to->cellAt(r,c);
+            if (source.row()!=r || source.column()!=c || target.row()!=r || target.column()!=c)
+            {
+                continue;
+            }
+            const auto sourceFormat=source.format();
+            auto targetFormat=target.format();
+            for (auto property : properties)
+            {
+                if (sourceFormat.hasProperty(property))
+                {
+                    targetFormat.setProperty(property,sourceFormat.property(property));
+                }
+                else
+                {
+                    targetFormat.clearProperty(property);
+                }
+            }
+            target.setFormat(targetFormat);
+        }
+    }
+}
+
+//! Drop a width pinned on `table` (by applyWideTableLayout(), or carried over in exported HTML).
+void unpinTable(QTextTable* table)
+{
+    auto format=table->format();
+    if (format.width().type()!=QTextLength::VariableLength)
+    {
+        format.setWidth(QTextLength());
+        table->setFormat(format);
+    }
+}
+
+/**
+ * Makes the expanded table viewer wrap its cells.
+ *
+ * ChatMessageTableViewer is built with QTextEdit::NoWrap, and in that mode no cell can EVER wrap:
+ * the document is laid out with a negative page width, which puts every block in ManualWrap (see
+ * TableMeasureWrappingWidth). A long sentence in a cell therefore stretched the viewer to its full
+ * one-line width. This switches the viewer to a fixed wrap width that follows its viewport, with
+ * the bubble's own rule: when the table fits the viewport with its long columns squeezed, it is
+ * laid out at the viewport width (Qt balances the columns and the long ones wrap); otherwise at
+ * the readable width, and the viewer scrolls sideways.
+ *
+ * An event filter in this file rather than a member of the viewer, so the public header is
+ * untouched. Owned by the viewer.
+ */
+class TableViewerWrap : public QObject
+{
+    public:
+
+        TableViewerWrap(QTextEdit* view, const TableWidths& widths)
+            : QObject(view),
+              m_view(view),
+              m_widths(widths)
+        {
+            m_view->setLineWrapMode(QTextEdit::FixedPixelWidth);
+            m_view->viewport()->installEventFilter(this);
+            update();
+        }
+
+        bool eventFilter(QObject* watched, QEvent* event) override
+        {
+            if (watched==m_view->viewport() && event->type()==QEvent::Resize)
+            {
+                update();
+            }
+            return QObject::eventFilter(watched,event);
+        }
+
+    private:
+
+        void update()
+        {
+            const auto margins=2*m_view->document()->documentMargin();
+            const auto viewport=m_view->viewport()->width();
+            const auto target=(m_widths.fit+margins<=static_cast<qreal>(viewport))
+                                ? viewport
+                                : qMax(viewport,qCeil(m_widths.readable+margins));
+            // Guarded: setting the width relayouts the document, which can toggle the vertical
+            // scrollbar and so resize the viewport again.
+            if (m_view->lineWrapColumnOrWidth()!=target)
+            {
+                m_view->setLineWrapColumnOrWidth(target);
+            }
+        }
+
+        QTextEdit* m_view;
+        TableWidths m_widths;
+};
+
 //! Private block property left on a code block whose nonBreakableLines() was cleared by
 //! setCodeWrapEnabled(), so the block is still recognised as code -- nonBreakableLines() is the one
 //! signal a code block is detected by, and clearing it would otherwise make the next
@@ -2071,49 +2327,47 @@ void ChatMessageTextBrowser::applyWideTableLayout()
     // would just read its pinned width straight back as if that were its natural one.
     for (auto* table : tables)
     {
-        auto format=table->format();
-        if (format.width().type()!=QTextLength::VariableLength)
-        {
-            format.setWidth(QTextLength());
-            table->setFormat(format);
-        }
+        unpinTable(table);
     }
 
-    // The width each table WANTS, measured by laying the whole document out unconstrained.
-    // Only the tables' own rects are read back, so the fact that this also unwraps every
-    // paragraph for the duration does not matter -- the real wrap width is restored below,
-    // before anything can be painted at this width.
-    auto restoreWidth=document()->textWidth();
-    document()->setTextWidth(-1);
-    std::vector<qreal> naturalWidths;
-    naturalWidths.reserve(tables.size());
-    for (auto* table : tables)
-    {
-        naturalWidths.push_back(document()->documentLayout()->frameBoundingRect(table).width());
-    }
-    document()->setTextWidth(restoreWidth);
+    // How wide each table wants to be, how wide it is readable at, and how narrow it can go -- see
+    // TableWidths. The capped widths matter only for a table with a long cell, e.g. a column holding
+    // a full sentence: pinning such a table at its natural width puts that sentence on ONE line,
+    // thousands of pixels wide, which is no better than the sliver pinning exists to avoid.
+    const auto wrapWidth=lineWrapColumnOrWidth();
+    const auto charWidth=static_cast<qreal>(fontMetrics().averageCharWidth());
+    const auto cap=qMin<qreal>(
+        TableColumnReadableChars*charWidth,
+        wrapWidth>0 ? static_cast<qreal>(wrapWidth)*0.75 : std::numeric_limits<qreal>::max()
+    );
+    const auto widths=measureTableWidths(document(),tables,cap,TableColumnMinimumChars*charWidth);
+
+    // The wrap width is the DOCUMENT's text width; a table in the root frame gets that minus the
+    // left and right document margins.
+    const auto available=static_cast<qreal>(wrapWidth)-2*document()->documentMargin();
 
     // EVERY table is tracked, not just the wide ones -- the expand button is offered on all of
     // them (a table that fits is still worth opening larger, and it is the only way a short table
     // can be copied AS a table). Pinning stays restricted to those that genuinely do not fit.
-    auto wrapWidth=lineWrapColumnOrWidth();
     bool anyPinned=false;
     for (std::size_t i=0;i<tables.size();++i)
     {
         TrackedTable tracked;
         tracked.firstPosition=tables[i]->firstPosition();
-        tracked.naturalWidth=naturalWidths[i];
+        tracked.naturalWidth=widths[i].natural;
 
         // A wrap width of 0 means none has been negotiated yet (applyWideTableLayout() also runs
         // from setHtmlContent(), which can precede the first bubbleWidthHint()); there is nothing
         // to compare against, so nothing is pinned this pass -- setWrapWidth() calls back once it
         // knows. Tracking and the buttons do not depend on it, so they happen either way.
-        // Otherwise: only a table that does not already fit is worth pinning -- leaving a fitting
-        // table alone keeps Qt's own column balancing, which is better than a hard pin.
-        if (m_wideTableScroll && wrapWidth>0 && naturalWidths[i]>static_cast<qreal>(wrapWidth))
+        // Otherwise: only a table that does not fit even with its long columns squeezed is pinned,
+        // and then at its READABLE width, not its natural one. One that fits is left alone, so
+        // Qt's own column balancing fills the bubble: short columns keep their width and the long
+        // ones wrap. That is better than a hard pin, and needs no scrollbar.
+        if (m_wideTableScroll && wrapWidth>0 && widths[i].fit>available)
         {
             auto format=tables[i]->format();
-            format.setWidth(QTextLength(QTextLength::FixedLength,naturalWidths[i]));
+            format.setWidth(QTextLength(QTextLength::FixedLength,widths[i].readable));
             tables[i]->setFormat(format);
             tracked.pinned=true;
             anyPinned=true;
@@ -2503,6 +2757,35 @@ void ChatMessageTextBrowser::openTableViewer(int index)
     view->setHtml(tableHtml);
     containerLayout->addWidget(view,1);
 
+    // The viewer measures its own copy of the table: its font and stylesheet are its own, and the
+    // bubble's cap is tied to the bubble's width. A width the bubble pinned comes across in the
+    // exported HTML, so it is dropped first -- the viewer decides for itself whether to scroll.
+    TableWidths viewerWidths;
+    viewerWidths.natural=m_tables[static_cast<std::size_t>(index)].naturalWidth;
+    viewerWidths.readable=viewerWidths.natural;
+    viewerWidths.fit=viewerWidths.natural;
+    //
+    // The wrap mode is switched BEFORE measuring: QTextEdit::NoWrap (the viewer's default) also sets
+    // the document's default text option to NoWrap, in which QTextLayout::minimumWidth() is the whole
+    // line -- the viewer then measured every long column as unbreakable and kept the table at its
+    // full one-line width. TableViewerWrap below takes over the wrap width itself.
+    view->setLineWrapMode(QTextEdit::FixedPixelWidth);
+    for (auto* frame : view->document()->rootFrame()->childFrames())
+    {
+        auto* viewerTable=qobject_cast<QTextTable*>(frame);
+        if (viewerTable!=nullptr)
+        {
+            unpinTable(viewerTable);
+            copyCellBrushes(table,viewerTable);
+            const auto charWidth=static_cast<qreal>(view->fontMetrics().averageCharWidth());
+            viewerWidths=measureTableWidths(view->document(),{viewerTable},
+                                            TableColumnReadableChars*charWidth,
+                                            TableColumnMinimumChars*charWidth).front();
+            break;
+        }
+    }
+    new TableViewerWrap(view,viewerWidths);
+
     // Copying already works by selection + Ctrl+C (Qt puts text/html and text/markdown on the
     // clipboard, which is what external apps paste a real table from) -- this button is purely
     // about discoverability, since nothing else tells the user that is possible.
@@ -2528,8 +2811,8 @@ void ChatMessageTextBrowser::openTableViewer(int index)
 
     containerLayout->addWidget(buttonRow);
 
-    const auto viewerSize=TextViewer::expandedSize(
-        this,static_cast<int>(m_tables[static_cast<std::size_t>(index)].naturalWidth)+48);
+    // Sized to the READABLE width: the natural one is as wide as the longest cell on one line.
+    const auto viewerSize=TextViewer::expandedSize(this,static_cast<int>(viewerWidths.readable)+48);
 
     // FloatingDialogFrame is the only shell in this library that hosts an arbitrary widget as a
     // resizable top-level window -- ChatImageViewerWindow, despite the name, is hard-wired to a
