@@ -329,7 +329,7 @@ void HTreeListItemT<BaseT>::click()
     }
 
     if (QApplication::keyboardModifiers() & Qt::ShiftModifier
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
         ||
         (
             QApplication::keyboardModifiers() & Qt::AltModifier
