@@ -4840,6 +4840,20 @@ void EnhancedTextEdit::insertFromMimeData(const QMimeData* source)
         convertCodeBlocksToText(&imported);
         auto target=textCursor();
         target.insertFragment(QTextDocumentFragment(&imported));
+        if (chatMarkdown.endsWith(QLatin1Char(' ')))
+        {
+            // The markdown import drops the white space that ends a paragraph, but a copied chat link carries one on
+            // purpose: the caret should land after the link, outside of it, ready for typing. Plain text in the
+            // format of the text around, never part of the anchor.
+            auto format=target.charFormat();
+            format.clearProperty(QTextFormat::IsAnchor);
+            format.clearProperty(QTextFormat::AnchorHref);
+            format.clearProperty(QTextFormat::AnchorName);
+            format.clearProperty(QTextFormat::ForegroundBrush);
+            format.clearProperty(QTextFormat::TextUnderlineStyle);
+            format.clearProperty(QTextFormat::FontUnderline);
+            target.insertText(QStringLiteral(" "),format);
+        }
         setTextCursor(target);
         ensureCursorVisible();
     }
