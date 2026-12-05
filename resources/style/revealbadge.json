@@ -1,0 +1,15 @@
+{
+    "contexts" : [
+        {
+            "name" : "RevealBadge",
+            "aliases" : {
+                "shieldLock" : "${uise-svg-icons-1}/shield-lock",
+                "lock" : "${uise-svg-icons-1}/lock",
+                "lockOpen" : "${uise-svg-icons-1}/lock-open",
+                "devices" : "${uise-svg-icons-1}/devices",
+                "key" : "${uise-svg-icons-1}/key",
+                "check" : "${uise-svg-icons-1}/check"
+            }
+        }
+    ]
+}

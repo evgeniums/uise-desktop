@@ -1,0 +1,34 @@
+/*
+ * ZipperReveal geometry and timing. Colours live in light/zipperreveal.qss and
+ * dark/zipperreveal.qss; everything here is theme-independent.
+ *
+ * qproperty-openDurationMs - duration of the whole opening animation, ms.
+ * qproperty-minClosedMs    - the closed zipper is shown at least this long, ms, even when the
+ *   content is ready at once, so the effect looks the same every time.
+ * qproperty-toothPitch     - distance between neighbour teeth of one side, px.
+ * qproperty-tapeWidth      - width of the tape strip along each edge, px.
+ * qproperty-maxSpread      - widest opening below the slider, as a fraction of the half width.
+ * qproperty-badgeTopRatio  - top of the badge, as a fraction of the overlay height.
+ * qproperty-badgeMinTop    - the badge is never closer than this to the top border, px.
+ *
+ * qproperty-texture is deliberately NOT set here ("grid" | "canvas" | "denim" | "leather" |
+ *   "felt" | "plain", default "grid"): a qproperty-* value from QSS wins on every repolish, e.g. a
+ *   theme reload, so it would silently override a texture the consumer or a demo chose with
+ *   setTextureValue(). A consumer that wants another texture for the whole application calls
+ *   setTextureValue()/setTextureName() once. The same holds for qproperty-look ("data" |
+ *   "classic", default "data").
+ *
+ * The teeth are small on purpose (toothPitch 7, tapeWidth 8): a large chain reads as clothing.
+ */
+
+uise--ZipperReveal {
+background: transparent;
+border: none;
+qproperty-openDurationMs: 500;
+qproperty-minClosedMs: 250;
+qproperty-toothPitch: 7;
+qproperty-tapeWidth: 8;
+qproperty-maxSpread: 0.35;
+qproperty-badgeTopRatio: 0.15;
+qproperty-badgeMinTop: 24;
+}
