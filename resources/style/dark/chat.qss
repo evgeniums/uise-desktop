@@ -204,6 +204,16 @@ border: 1px solid #EEEEEE;
 background-color: #232323;
 }
 
+/* TextViewer content: an explicit selection colour. Without it the browser takes the system
+   highlight, and while the find input has focus that is the Inactive one -- a dark grey that
+   barely shows on #232323. QSS sets all colour groups, Inactive included, so the current find
+   match stays the full blue; runFind() tints the other matches from the same Highlight. Same
+   blue as a selected message (uise--ChatMessageTextBrowser above). */
+#textViewerFrame #textViewerContent {
+selection-background-color: #4A70A9;
+selection-color: #FFFFFF;
+}
+
 /* TextViewer header -- see chat.qss for the structure. The hover and checked fills are the same
    hues the icons already take in TextViewer / TextViewerMenu (chat.json): a faint wash of the
    text colour to hover, of the checked-icon blue to mark a toggle that is on. */
