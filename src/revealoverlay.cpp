@@ -199,9 +199,9 @@ class RevealOverlay_p
         int badgeMinTop=RevealOverlay::DefaultBadgeMinTop;
         int dissolveCellSize=RevealOverlay::DefaultDissolveCellSize;
 
-        QColor sheetColor=QColor(0xF4,0xF6,0xF9);
-        QColor glowColor=QColor(0xDC,0xE7,0xF5);
-        QColor glyphColor=QColor(0x9F,0xB3,0xCC);
+        QColor sheetColor=QColor(0xD2,0xE2,0xEB);
+        QColor glowColor=QColor(0xE4,0xF0,0xF3);
+        QColor glyphColor=QColor(0x5F,0x9A,0x9C);
 
         // ---- cached layers, see ensureCaches() ----
 

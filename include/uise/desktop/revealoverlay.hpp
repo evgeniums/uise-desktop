@@ -65,7 +65,7 @@ class RevealOverlay_p;
  * @endcode
  *
  * Timeline: showClosed() starts the intro of the badge (introDurationMs). The overlay stays closed
- * at least minClosedMs, by default as long as the intro, so open() called earlier waits. open()
+ * at least minClosedMs, by default the intro plus a short pause to read the badge, so open() called earlier waits. open()
  * then plays the reveal (revealDurationMs) and hides the overlay.
  *
  * Rendering: everything static (the badge, the glow behind it, the curtain halves, the glyphs of
@@ -91,7 +91,7 @@ class UISE_DESKTOP_EXPORT RevealOverlay : public QFrame
     //! QSS: qproperty-introDurationMs: 350; -- the intro of the badge after showClosed().
     Q_PROPERTY(int introDurationMs READ introDurationMs WRITE setIntroDurationMs)
 
-    //! QSS: qproperty-minClosedMs: 350; -- the overlay stays closed at least this long.
+    //! QSS: qproperty-minClosedMs: 800; -- the overlay stays closed at least this long.
     Q_PROPERTY(int minClosedMs READ minClosedMs WRITE setMinClosedMs)
 
     //! QSS: qproperty-revealDurationMs: 450; -- the reveal after open().
@@ -106,13 +106,13 @@ class UISE_DESKTOP_EXPORT RevealOverlay : public QFrame
     //! QSS: qproperty-dissolveCellSize: 22; -- edge of one cell of the dissolve effect, px.
     Q_PROPERTY(int dissolveCellSize READ dissolveCellSize WRITE setDissolveCellSize)
 
-    //! QSS: qproperty-sheetColor: #F4F6F9; -- the sheet that covers the host.
+    //! QSS: qproperty-sheetColor: #D2E2EB; -- the sheet that covers the host.
     Q_PROPERTY(QColor sheetColor READ sheetColor WRITE setSheetColor)
 
-    //! QSS: qproperty-glowColor: #DCE7F5; -- soft radial glow behind the badge.
+    //! QSS: qproperty-glowColor: #E4F0F3; -- soft radial glow behind the badge.
     Q_PROPERTY(QColor glowColor READ glowColor WRITE setGlowColor)
 
-    //! QSS: qproperty-glyphColor: #9FB3CC; -- glyphs of the dissolve effect.
+    //! QSS: qproperty-glyphColor: #5F9A9C; -- glyphs of the dissolve effect.
     Q_PROPERTY(QColor glyphColor READ glyphColor WRITE setGlyphColor)
 
     public:
@@ -129,7 +129,7 @@ class UISE_DESKTOP_EXPORT RevealOverlay : public QFrame
 
         constexpr static const Effect DefaultEffect=Effect::Dissolve;
         constexpr static const int DefaultIntroDurationMs=350;
-        constexpr static const int DefaultMinClosedMs=350;
+        constexpr static const int DefaultMinClosedMs=800;
         constexpr static const int DefaultRevealDurationMs=450;
         constexpr static const double DefaultBadgeTopRatio=0.15;
         constexpr static const int DefaultBadgeMinTop=24;

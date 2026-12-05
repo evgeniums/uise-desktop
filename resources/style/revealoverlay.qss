@@ -4,7 +4,8 @@
  *
  * qproperty-introDurationMs  - the intro of the badge after showClosed(), ms.
  * qproperty-minClosedMs      - the overlay stays closed at least this long, ms, even when the
- *   content is ready at once; as long as the intro, so the reveal never cuts it short.
+ *   content is ready at once: the intro (350 ms) and then a pause to read the badge, so the reveal
+ *   never cuts the intro short and a fast load does not just flash the badge.
  * qproperty-revealDurationMs - the reveal after open(), ms.
  * qproperty-badgeTopRatio    - top of the badge, as a fraction of the overlay height.
  * qproperty-badgeMinTop      - the badge is never closer than this to the top border, px.
@@ -20,7 +21,7 @@ uise--RevealOverlay {
 background: transparent;
 border: none;
 qproperty-introDurationMs: 350;
-qproperty-minClosedMs: 350;
+qproperty-minClosedMs: 800;
 qproperty-revealDurationMs: 450;
 qproperty-badgeTopRatio: 0.15;
 qproperty-badgeMinTop: 24;

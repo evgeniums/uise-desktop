@@ -1,7 +1,8 @@
-/* Light: a calm slate sheet, a faint teal glow behind the badge (same accent as the badge border)
-   and muted teal glyphs for the "dissolve" effect. */
+/* Light: the sheet is a lighter tint of the chat background (#A5C6D7, light/chat.qss), so the
+   reveal is a calm step into the chat instead of a white flash; a pale glow behind the badge and
+   slate-teal glyphs for the "dissolve" effect, readable on the sheet. */
 uise--RevealOverlay {
-qproperty-sheetColor: #EEF2F7;
-qproperty-glowColor: #D3EBE8;
-qproperty-glyphColor: #7FB5AF;
+qproperty-sheetColor: #D2E2EB;
+qproperty-glowColor: #E4F0F3;
+qproperty-glyphColor: #5F9A9C;
 }
