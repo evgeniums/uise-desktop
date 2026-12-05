@@ -44,7 +44,7 @@ namespace uise {
 class RevealBadge_p;
 
 /**
- * @brief Small label shown over a ZipperReveal: one leading icon and a short list of check rows.
+ * @brief Small label shown on a RevealOverlay: one leading icon and a short list of check rows.
  *
  * Meant for the "protection" information of a chat (for example "End-to-end encrypted",
  * "Kept on this device only"). It deliberately has no avatar and no title: a page that shows
