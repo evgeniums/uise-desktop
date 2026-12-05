@@ -6931,7 +6931,8 @@ void unwrapRendererLinks(QTextDocument* document, bool forHtml)
             else if (!unwrap && !forHtml)
             {
                 const auto ellipsis=text.indexOf(QChar(0x2026));
-                if (text==href || href.endsWith(QStringLiteral("://")+text))
+                if (text==href || href.endsWith(QStringLiteral("://")+text)
+                    || href.compare(QStringLiteral("mailto:")+text,Qt::CaseInsensitive)==0)
                 {
                     unwrap=true;
                 }
