@@ -162,6 +162,9 @@
         <file>style/zipperreveal.qss</file>
         <file>style/dark/zipperreveal.qss</file>
         <file>style/light/zipperreveal.qss</file>
+        <file>style/revealoverlay.qss</file>
+        <file>style/dark/revealoverlay.qss</file>
+        <file>style/light/revealoverlay.qss</file>
         <file>style/revealbadge.json</file>
         <file>style/revealbadge.qss</file>
         <file>style/dark/revealbadge.json</file>

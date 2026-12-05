@@ -167,6 +167,56 @@ int RevealBadge::checkItemCount() const noexcept
 
 //--------------------------------------------------------------------------
 
+QRect RevealBadge::iconRect() const
+{
+    if (!pimpl->icon->isVisibleTo(this))
+    {
+        return QRect{};
+    }
+    return QRect{pimpl->icon->mapTo(this,QPoint{0,0}),pimpl->icon->size()};
+}
+
+//--------------------------------------------------------------------------
+
+QList<QRect> RevealBadge::checkRowRects() const
+{
+    QList<QRect> rects;
+    auto* layout=pimpl->rows->layout();
+    for (int i=0;i<layout->count();i++)
+    {
+        auto* row=layout->itemAt(i)->widget();
+        if (row!=nullptr && row->isVisibleTo(this))
+        {
+            rects.append(QRect{row->mapTo(this,QPoint{0,0}),row->size()});
+        }
+    }
+    return rects;
+}
+
+//--------------------------------------------------------------------------
+
+QList<QRect> RevealBadge::checkIconRects() const
+{
+    QList<QRect> rects;
+    auto* layout=pimpl->rows->layout();
+    for (int i=0;i<layout->count();i++)
+    {
+        auto* row=layout->itemAt(i)->widget();
+        if (row==nullptr || !row->isVisibleTo(this))
+        {
+            continue;
+        }
+        auto* marker=row->findChild<QWidget*>(QStringLiteral("checkIcon"),Qt::FindDirectChildrenOnly);
+        if (marker!=nullptr)
+        {
+            rects.append(QRect{marker->mapTo(this,QPoint{0,0}),marker->size()});
+        }
+    }
+    return rects;
+}
+
+//--------------------------------------------------------------------------
+
 QColor RevealBadge::stitchColor() const
 {
     return pimpl->stitchColor;

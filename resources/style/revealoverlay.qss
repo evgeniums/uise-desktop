@@ -1,0 +1,28 @@
+/*
+ * RevealOverlay geometry and timing. Colours live in light/revealoverlay.qss and
+ * dark/revealoverlay.qss; everything here is theme-independent.
+ *
+ * qproperty-introDurationMs  - the intro of the badge after showClosed(), ms.
+ * qproperty-minClosedMs      - the overlay stays closed at least this long, ms, even when the
+ *   content is ready at once; as long as the intro, so the reveal never cuts it short.
+ * qproperty-revealDurationMs - the reveal after open(), ms.
+ * qproperty-badgeTopRatio    - top of the badge, as a fraction of the overlay height.
+ * qproperty-badgeMinTop      - the badge is never closer than this to the top border, px.
+ * qproperty-dissolveCellSize - edge of one cell of the "dissolve" effect, px.
+ *
+ * qproperty-effect is deliberately NOT set here ("seal" | "iris" | "dissolve" | "curtain",
+ *   default "dissolve"): a qproperty-* value from QSS wins on every repolish, e.g. a theme reload, so
+ *   it would silently override an effect the consumer or a demo chose with setEffect(). A consumer
+ *   that wants another effect for the whole application calls setEffect()/setEffectName() once.
+ */
+
+uise--RevealOverlay {
+background: transparent;
+border: none;
+qproperty-introDurationMs: 350;
+qproperty-minClosedMs: 350;
+qproperty-revealDurationMs: 450;
+qproperty-badgeTopRatio: 0.15;
+qproperty-badgeMinTop: 24;
+qproperty-dissolveCellSize: 22;
+}

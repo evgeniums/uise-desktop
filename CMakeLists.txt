@@ -230,6 +230,7 @@ SET (HEADERS
     include/uise/desktop/filedropoverlay.hpp
     include/uise/desktop/revealbadge.hpp
     include/uise/desktop/zipperreveal.hpp
+    include/uise/desktop/revealoverlay.hpp
 
     include/uise/desktop/abstractimageviewer.hpp
     include/uise/desktop/imageviewer.hpp
@@ -482,6 +483,7 @@ SET (SOURCES
     src/filedropoverlay.cpp
     src/revealbadge.cpp
     src/zipperreveal.cpp
+    src/revealoverlay.cpp
 
     src/abstractimageviewer.cpp
     src/imageviewer.cpp

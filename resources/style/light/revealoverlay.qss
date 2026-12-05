@@ -1,0 +1,7 @@
+/* Light: a calm slate sheet, a faint teal glow behind the badge (same accent as the badge border)
+   and muted teal glyphs for the "dissolve" effect. */
+uise--RevealOverlay {
+qproperty-sheetColor: #EEF2F7;
+qproperty-glowColor: #D3EBE8;
+qproperty-glyphColor: #7FB5AF;
+}

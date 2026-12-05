@@ -30,6 +30,8 @@ You may select, at your option, one of the above-listed licenses.
 
 #include <QColor>
 #include <QFrame>
+#include <QList>
+#include <QRect>
 
 #include <uise/desktop/uisedesktop.hpp>
 
@@ -104,6 +106,19 @@ class UISE_DESKTOP_EXPORT RevealBadge : public QFrame
 
         /** @brief Number of check rows. */
         int checkItemCount() const noexcept;
+
+        /**
+         * @brief Geometry of the leading icon in badge coordinates, an empty rect when it is hidden.
+         *
+         * Read by RevealOverlay, which animates parts of one rendered image of the badge.
+         */
+        QRect iconRect() const;
+
+        /** @brief Geometry of each check row in badge coordinates, top to bottom. */
+        QList<QRect> checkRowRects() const;
+
+        /** @brief Geometry of the marker icon of each check row in badge coordinates, top to bottom. */
+        QList<QRect> checkIconRects() const;
 
         QColor stitchColor() const;
         void setStitchColor(const QColor& color);

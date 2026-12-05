@@ -1,0 +1,262 @@
+/**
+@copyright Evgeny Sidorov 2026
+
+This software is dual-licensed. Choose the appropriate license for your project.
+
+1. The GNU GENERAL PUBLIC LICENSE, Version 3.0
+     (see accompanying file [LICENSE-GPLv3.md](LICENSE-GPLv3.md) or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
+
+2. The GNU LESSER GENERAL PUBLIC LICENSE, Version 3.0
+     (see accompanying file [LICENSE-LGPLv3.md](LICENSE-LGPLv3.md) or copy at https://www.gnu.org/licenses/lgpl-3.0.txt).
+
+You may select, at your option, one of the above-listed licenses.
+
+*/
+
+/****************************************************************************/
+
+/** @file uise/desktop/revealoverlay.hpp
+*
+*  Declares RevealOverlay – a sheet with a badge that covers a widget while its content loads and then reveals it.
+*
+*/
+
+/****************************************************************************/
+
+#ifndef UISE_DESKTOP_REVEALOVERLAY_HPP
+#define UISE_DESKTOP_REVEALOVERLAY_HPP
+
+#include <memory>
+
+#include <QColor>
+#include <QFrame>
+#include <QString>
+
+#include <uise/desktop/uisedesktop.hpp>
+
+class QMouseEvent;
+class QWheelEvent;
+class QResizeEvent;
+class QPaintEvent;
+class QEvent;
+
+// Written as the literal namespace, not the UISE_DESKTOP_NAMESPACE_BEGIN macro: lupdate cannot expand a macro-opened
+// namespace, so it records tr() calls in this file under an unqualified context that does not
+// match what moc (a real preprocessor) resolves at runtime -- translations for every string here
+// would silently stay in English. Do not revert to the macro form. See task-localization-framework.md.
+namespace uise {
+
+class RevealOverlay_p;
+
+/**
+ * @brief Overlay that covers a host widget with a calm sheet and a badge while the content loads,
+ *  then reveals the content with one of several effects.
+ *
+ * Meant for the first moments of a chat page: the messages area is covered while the first rows
+ * are fetched and laid out, the badge (usually a RevealBadge with the protection of the chat)
+ * plays its short intro meanwhile, and once the rows are ready the sheet goes away.
+ *
+ * @code
+ *   auto* overlay=RevealOverlay::install(messagesArea);
+ *   overlay->setBadge(badge);     // optional, nullptr for a plain sheet
+ *   overlay->showClosed();        // the load starts
+ *   ...
+ *   overlay->open();              // the first rows are built and painted
+ * @endcode
+ *
+ * Timeline: showClosed() starts the intro of the badge (introDurationMs). The overlay stays closed
+ * at least minClosedMs, by default as long as the intro, so open() called earlier waits. open()
+ * then plays the reveal (revealDurationMs) and hides the overlay.
+ *
+ * Rendering: everything static (the badge, the glow behind it, the curtain halves, the glyphs of
+ * the dissolve) is rendered into pixmaps once, so a frame is only blits, plain fills and at most
+ * one path. Every moving part follows one decelerating curve and every fade reaches zero before
+ * the overlay hides, so the reveal stays smooth even when the GUI thread drops some frames, which
+ * it tends to do right after a page has built its rows.
+ *
+ * The badge is kept as a hidden child and only rendered: changes to it after setBadge() are picked
+ * up at the next showClosed().
+ *
+ * While closed the overlay swallows the mouse; from the start of the reveal it is transparent for
+ * the mouse. It never takes keyboard focus.
+ */
+class UISE_DESKTOP_EXPORT RevealOverlay : public QFrame
+{
+    Q_OBJECT
+
+    //! QSS: qproperty-effect: "seal" | "iris" | "dissolve" | "curtain"; -- deliberately not set in the
+    //! library's own QSS: a QSS value wins on every repolish and would override setEffect().
+    Q_PROPERTY(QString effect READ effectName WRITE setEffectName)
+
+    //! QSS: qproperty-introDurationMs: 350; -- the intro of the badge after showClosed().
+    Q_PROPERTY(int introDurationMs READ introDurationMs WRITE setIntroDurationMs)
+
+    //! QSS: qproperty-minClosedMs: 350; -- the overlay stays closed at least this long.
+    Q_PROPERTY(int minClosedMs READ minClosedMs WRITE setMinClosedMs)
+
+    //! QSS: qproperty-revealDurationMs: 450; -- the reveal after open().
+    Q_PROPERTY(int revealDurationMs READ revealDurationMs WRITE setRevealDurationMs)
+
+    //! QSS: qproperty-badgeTopRatio: 0.15; -- top of the badge as a fraction of the overlay height.
+    Q_PROPERTY(double badgeTopRatio READ badgeTopRatio WRITE setBadgeTopRatio)
+
+    //! QSS: qproperty-badgeMinTop: 24; -- the badge is never closer than this many px to the top border.
+    Q_PROPERTY(int badgeMinTop READ badgeMinTop WRITE setBadgeMinTop)
+
+    //! QSS: qproperty-dissolveCellSize: 22; -- edge of one cell of the dissolve effect, px.
+    Q_PROPERTY(int dissolveCellSize READ dissolveCellSize WRITE setDissolveCellSize)
+
+    //! QSS: qproperty-sheetColor: #F4F6F9; -- the sheet that covers the host.
+    Q_PROPERTY(QColor sheetColor READ sheetColor WRITE setSheetColor)
+
+    //! QSS: qproperty-glowColor: #DCE7F5; -- soft radial glow behind the badge.
+    Q_PROPERTY(QColor glowColor READ glowColor WRITE setGlowColor)
+
+    //! QSS: qproperty-glyphColor: #9FB3CC; -- glyphs of the dissolve effect.
+    Q_PROPERTY(QColor glyphColor READ glyphColor WRITE setGlyphColor)
+
+    public:
+
+        /** @brief How the content is revealed after open(). */
+        enum class Effect
+        {
+            Seal,       //!< the badge lifts and fades, then the sheet fades out
+            Iris,       //!< a circular opening grows out of the badge icon
+            Dissolve,   //!< default: the sheet breaks into cells that clear in a wave from the badge, showing glyphs briefly
+            Curtain     //!< the sheet splits in the middle and both halves slide away
+        };
+        Q_ENUM(Effect)
+
+        constexpr static const Effect DefaultEffect=Effect::Dissolve;
+        constexpr static const int DefaultIntroDurationMs=350;
+        constexpr static const int DefaultMinClosedMs=350;
+        constexpr static const int DefaultRevealDurationMs=450;
+        constexpr static const double DefaultBadgeTopRatio=0.15;
+        constexpr static const int DefaultBadgeMinTop=24;
+        constexpr static const int DefaultDissolveCellSize=22;
+
+        explicit RevealOverlay(QWidget* host);
+
+        ~RevealOverlay();
+
+        RevealOverlay(const RevealOverlay&)=delete;
+        RevealOverlay(RevealOverlay&&)=delete;
+        RevealOverlay& operator=(const RevealOverlay&)=delete;
+        RevealOverlay& operator=(RevealOverlay&&)=delete;
+
+        /**
+         * @brief Install an overlay as a child of host, or return the one already installed.
+         * @param host Widget to cover. Keeps ownership.
+         *
+         * The overlay starts hidden and follows the size of the host. QSS values are applied at
+         * once, same idiom as FileDropOverlay::install().
+         */
+        static RevealOverlay* install(QWidget* host);
+
+        /** @brief The overlay previously installed on host, or nullptr. */
+        static RevealOverlay* find(QWidget* host);
+
+        /** @brief Host this overlay was installed on. */
+        QWidget* host() const noexcept;
+
+        /**
+         * @brief Set the badge shown on the sheet.
+         * @param badge Any widget, usually a RevealBadge, whose rows then enter one by one. The
+         *  overlay takes ownership, keeps it hidden and only renders it, and deletes the previous
+         *  badge. Pass nullptr for a plain sheet.
+         */
+        void setBadge(QWidget* badge);
+
+        /** @brief The current badge, or nullptr. */
+        QWidget* badge() const noexcept;
+
+        /**
+         * @brief Cover the host and start the intro of the badge.
+         *
+         * Safe to call while another run is in progress: that run is dropped without finished().
+         */
+        void showClosed();
+
+        /**
+         * @brief Start the reveal.
+         *
+         * If the overlay has been closed for less than minClosedMs() the start is postponed until
+         * then. Does nothing when the overlay is not closed, so it is safe to call more than once.
+         */
+        void open();
+
+        /** @brief Hide the overlay at once, no animation and no finished() signal. */
+        void dismiss();
+
+        /** @brief True from showClosed() until the overlay is hidden again. */
+        bool isActive() const noexcept;
+
+        /** @brief True while the reveal is running. */
+        bool isOpening() const noexcept;
+
+        Effect effect() const noexcept;
+        void setEffect(Effect value);
+
+        QString effectName() const;
+        void setEffectName(const QString& name);
+
+        int introDurationMs() const noexcept;
+        void setIntroDurationMs(int value);
+
+        int minClosedMs() const noexcept;
+        void setMinClosedMs(int value);
+
+        int revealDurationMs() const noexcept;
+        void setRevealDurationMs(int value);
+
+        double badgeTopRatio() const noexcept;
+        void setBadgeTopRatio(double value);
+
+        int badgeMinTop() const noexcept;
+        void setBadgeMinTop(int value);
+
+        int dissolveCellSize() const noexcept;
+        void setDissolveCellSize(int value);
+
+        QColor sheetColor() const;
+        void setSheetColor(const QColor& color);
+
+        QColor glowColor() const;
+        void setGlowColor(const QColor& color);
+
+        QColor glyphColor() const;
+        void setGlyphColor(const QColor& color);
+
+    signals:
+
+        /** @brief The reveal has started. */
+        void opening();
+
+        /** @brief The reveal has finished and the overlay is hidden again. */
+        void finished();
+
+    protected:
+
+        void paintEvent(QPaintEvent* event) override;
+        void resizeEvent(QResizeEvent* event) override;
+        void changeEvent(QEvent* event) override;
+        bool eventFilter(QObject* watched, QEvent* event) override;
+
+        // A child widget that does not accept a mouse event passes it on to its parent, i.e. to
+        // the host. While the overlay is closed these must stay here.
+        void mousePressEvent(QMouseEvent* event) override;
+        void mouseReleaseEvent(QMouseEvent* event) override;
+        void mouseDoubleClickEvent(QMouseEvent* event) override;
+        void mouseMoveEvent(QMouseEvent* event) override;
+        void wheelEvent(QWheelEvent* event) override;
+
+    private:
+
+        void startOpening();
+
+        std::unique_ptr<RevealOverlay_p> pimpl;
+};
+
+} // namespace uise
+
+#endif // UISE_DESKTOP_REVEALOVERLAY_HPP

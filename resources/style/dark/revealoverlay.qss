@@ -1,0 +1,7 @@
+/* Dark: a deep slate sheet, darker than the badge, a dim teal glow behind the badge (same accent
+   as the badge border) and dim teal glyphs for the "dissolve" effect. */
+uise--RevealOverlay {
+qproperty-sheetColor: #161B26;
+qproperty-glowColor: #1D3436;
+qproperty-glyphColor: #2F6E68;
+}
