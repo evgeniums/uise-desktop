@@ -1,0 +1,10 @@
+/* Dark slate "data" look: a fine dot grid, teal bits, a teal padlock slider and a dim teal trace
+   line along each tape. The "classic" look (qproperty-look) draws with the same colours. */
+uise--ZipperReveal {
+qproperty-fabricColor: #161B26;
+qproperty-fabricShadeColor: #273044;
+qproperty-tapeColor: #1C2331;
+qproperty-teethColor: #3DD6C6;
+qproperty-sliderColor: #3DD6C6;
+qproperty-stitchColor: #2B7F78;
+}
