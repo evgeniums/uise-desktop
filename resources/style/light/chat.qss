@@ -267,6 +267,15 @@ padding: 3px 12px;
 background-color: #FFFFFF;
 }
 
+/* TextViewer content: an explicit selection colour, so the find matches do not depend on the
+   system highlight (which differs per OS, accent colour and focus state). runFind() tints the
+   other matches from the same Highlight. Same blue as a selected message (uise--ChatMessageTextBrowser
+   above); white text is explicit for the reason given there. */
+#textViewerFrame #textViewerContent {
+selection-background-color: #074eb8;
+selection-color: #FFFFFF;
+}
+
 /* TextViewer header -- see chat.qss for the structure. The hover and checked fills are the same
    hues the icons already take in TextViewer / TextViewerMenu (chat.json): a faint wash of the
    text colour to hover, of the checked-icon blue to mark a toggle that is on. */
