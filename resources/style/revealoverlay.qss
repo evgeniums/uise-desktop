@@ -11,6 +11,16 @@
  * qproperty-badgeMinTop      - the badge is never closer than this to the top border, px.
  * qproperty-dissolveCellSize - edge of one cell of the "dissolve" effect, px.
  *
+ * The busy phase of "dissolve" (see revealoverlay.hpp): while the content is still not ready after
+ * the intro, random cells light up with changing glyphs.
+ * qproperty-busyDensity      - share of the cells lit at a time, 0 turns the busy phase off.
+ * qproperty-busyDelayMs      - it starts this long after the end of the intro, ms: a fast load
+ *   never sees it.
+ * qproperty-busyTickMs       - one step, ms (about 14 steps a second; only changed cells repaint).
+ * qproperty-busyCellLifeMs   - how long one cell stays lit, ms.
+ * qproperty-busyCellShrink   - how far a lit cell shrinks at its peak (0..0.9 of its edge), so the
+ *   host shows through; 0 keeps the sheet whole until the reveal.
+ *
  * qproperty-effect is deliberately NOT set here ("seal" | "iris" | "dissolve" | "curtain",
  *   default "dissolve"): a qproperty-* value from QSS wins on every repolish, e.g. a theme reload, so
  *   it would silently override an effect the consumer or a demo chose with setEffect(). A consumer
@@ -26,4 +36,9 @@ qproperty-revealDurationMs: 450;
 qproperty-badgeTopRatio: 0.15;
 qproperty-badgeMinTop: 24;
 qproperty-dissolveCellSize: 22;
+qproperty-busyDensity: 0.05;
+qproperty-busyDelayMs: 300;
+qproperty-busyTickMs: 70;
+qproperty-busyCellLifeMs: 630;
+qproperty-busyCellShrink: 0;
 }

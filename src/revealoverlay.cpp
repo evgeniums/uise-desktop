@@ -25,6 +25,7 @@ You may select, at your option, one of the above-listed licenses.
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 #include <QElapsedTimer>
 #include <QEvent>
@@ -39,6 +40,7 @@ You may select, at your option, one of the above-listed licenses.
 #include <QPen>
 #include <QPixmap>
 #include <QRadialGradient>
+#include <QRandomGenerator>
 #include <QRegion>
 #include <QResizeEvent>
 #include <QTimer>
@@ -226,6 +228,167 @@ class RevealOverlay_p
 
         QPixmap glyphAtlas;
         int glyphCell=0;
+
+        // ---- busy phase, see RevealOverlay::busyTick() ----
+
+        double busyDensity=RevealOverlay::DefaultBusyDensity;
+        int busyDelayMs=RevealOverlay::DefaultBusyDelayMs;
+        int busyTickMs=RevealOverlay::DefaultBusyTickMs;
+        int busyCellLifeMs=RevealOverlay::DefaultBusyCellLifeMs;
+        double busyCellShrink=RevealOverlay::DefaultBusyCellShrink;
+
+        QTimer* busyStartTimer=nullptr;
+        QTimer* busyTimer=nullptr;
+
+        struct Spark
+        {
+            int i;
+            int j;
+            int age;    // 1..busyLifeTicks
+        };
+        std::vector<Spark> sparks;
+        std::vector<quint8> sparkGrid;  // the age of the spark of each cell, 0: none
+        int gridCols=0;
+        int gridRows=0;
+        int gridCell=0;
+        int busyLifeTicks=9;
+
+        bool busyAllowed() const noexcept
+        {
+            return effect==RevealOverlay::Effect::Dissolve && busyDensity>0.0;
+        }
+
+        void clearSparks()
+        {
+            sparks.clear();
+            std::fill(sparkGrid.begin(),sparkGrid.end(),quint8{0});
+        }
+
+        // Fits the grid of the sparks to the size of the overlay; a new grid drops the sparks.
+        // Returns true when it changed.
+        bool ensureGrid(const QWidget* self)
+        {
+            const int cs=std::max(6,dissolveCellSize);
+            const int cols=(self->width()+cs-1)/cs;
+            const int rows=(self->height()+cs-1)/cs;
+            if (cols==gridCols && rows==gridRows && cs==gridCell)
+            {
+                return false;
+            }
+            gridCols=cols;
+            gridRows=rows;
+            gridCell=cs;
+            sparks.clear();
+            sparkGrid.assign(static_cast<size_t>(std::max(0,cols*rows)),quint8{0});
+            return true;
+        }
+
+        // How lit the cell is, 0..1: up and down again over the life of its spark.
+        double sparkLevel(int i, int j) const
+        {
+            if (sparks.empty() || i<0 || j<0 || i>=gridCols || j>=gridRows)
+            {
+                return 0.0;
+            }
+            const int age=sparkGrid[static_cast<size_t>(j*gridCols+i)];
+            if (age==0)
+            {
+                return 0.0;
+            }
+            // not M_PI: MSVC defines it only with _USE_MATH_DEFINES
+            constexpr double Pi=3.14159265358979323846;
+            return std::sin(Pi*static_cast<double>(age)/static_cast<double>(busyLifeTicks+1));
+        }
+
+        // The part of a cell the sheet still covers: the whole cell, or less while a shrinking spark is lit.
+        QRectF sparkRect(const QRect& cell, double level) const
+        {
+            if (busyCellShrink<=0.0 || level<=0.0)
+            {
+                return QRectF(cell);
+            }
+            const double side=cell.width()*(1.0-busyCellShrink*level);
+            QRectF r(0.0,0.0,side,side);
+            r.moveCenter(QRectF(cell).center());
+            return r;
+        }
+
+        // The light of a spark over its part of the sheet: a tint and a glyph that changes as it goes.
+        void drawSpark(QPainter& painter, const QRectF& part, const QRect& cell, int i, int j, double level) const
+        {
+            if (level<=0.0)
+            {
+                return;
+            }
+            QColor tint=glyphColor;
+            tint.setAlphaF(static_cast<float>(0.12*level*glyphColor.alphaF()));
+            painter.fillRect(part,tint);
+
+            if (!glyphAtlas.isNull())
+            {
+                const int age=sparkGrid[static_cast<size_t>(j*gridCols+i)];
+                const double atlasDpr=glyphAtlas.devicePixelRatio();
+                const int g=static_cast<int>(hash01(i,j,age/3+7)*GlyphCount)%GlyphCount;
+                painter.setOpacity(0.9*level);
+                painter.drawPixmap(QRectF(cell),glyphAtlas,QRectF(g*glyphCell*atlasDpr,0.0,glyphCell*atlasDpr,glyphCell*atlasDpr));
+                painter.setOpacity(1.0);
+            }
+        }
+
+        // One step: every spark ages, the dead ones go, and new ones are lit while spawn is true.
+        // Returns the region to repaint.
+        QRegion stepSparks(const QWidget* self, bool spawn)
+        {
+            QRegion dirty;
+            if (ensureGrid(self))
+            {
+                dirty+=self->rect();
+            }
+            const int cs=gridCell;
+
+            for (auto it=sparks.begin();it!=sparks.end();)
+            {
+                dirty+=QRect(it->i*cs,it->j*cs,cs,cs);
+                auto& cellAge=sparkGrid[static_cast<size_t>(it->j*gridCols+it->i)];
+                if (++it->age>busyLifeTicks)
+                {
+                    cellAge=0;
+                    it=sparks.erase(it);
+                    continue;
+                }
+                cellAge=static_cast<quint8>(it->age);
+                ++it;
+            }
+
+            const int cells=gridCols*gridRows;
+            if (!spawn || cells<=0)
+            {
+                return dirty;
+            }
+
+            // A steady share of the cells is lit: as many are lit per step as die per step, ramping up from none.
+            const int target=static_cast<int>(std::lround(busyDensity*cells));
+            const int perStep=std::max(1,(target+busyLifeTicks-1)/busyLifeTicks);
+            const QRectF calm=badgeRect.isEmpty() ? QRectF{} : badgeRect.adjusted(-cs,-cs,cs,cs);
+            auto* rng=QRandomGenerator::global();
+            int lit=0;
+            for (int attempt=0;attempt<perStep*4 && lit<perStep && static_cast<int>(sparks.size())<target;attempt++)
+            {
+                const int i=rng->bounded(gridCols);
+                const int j=rng->bounded(gridRows);
+                auto& cellAge=sparkGrid[static_cast<size_t>(j*gridCols+i)];
+                const QRect cell(i*cs,j*cs,cs,cs);
+                if (cellAge!=0 || calm.intersects(QRectF(cell)))
+                {
+                    continue;
+                }
+                cellAge=1;
+                sparks.push_back(Spark{i,j,1});
+                dirty+=cell;
+                ++lit;
+            }
+            return dirty;
+        }
 
         //--------------------------------------------------------------------------
 
@@ -424,6 +587,9 @@ class RevealOverlay_p
             curtainLeft=QPixmap{};
             curtainRight=QPixmap{};
             glyphAtlas=QPixmap{};
+            busyStartTimer->stop();
+            busyTimer->stop();
+            clearSparks();
         }
 
         //--------------------------------------------------------------------------
@@ -514,10 +680,42 @@ class RevealOverlay_p
 
         //--------------------------------------------------------------------------
 
+        // The closed sheet, with the sparks of the busy phase. The order (sheet, cells of the sparks, glow,
+        // badge) is the one of paintDissolve() at its start, so the reveal begins with no visible switch.
         void paintClosed(QPainter& painter, const QRect& rect) const
         {
             painter.setOpacity(1.0);
-            painter.fillRect(rect,sheetColor);
+            const bool holes=busyCellShrink>0.0 && !sparks.empty();
+            if (holes)
+            {
+                // the sheet around the cells of the sparks, which are filled shrunk below
+                QRegion sheet(rect);
+                for (const auto& spark : sparks)
+                {
+                    sheet-=QRect(spark.i*gridCell,spark.j*gridCell,gridCell,gridCell);
+                }
+                painter.save();
+                painter.setClipRegion(sheet,Qt::IntersectClip);
+                painter.fillRect(rect,sheetColor);
+                painter.restore();
+            }
+            else
+            {
+                painter.fillRect(rect,sheetColor);
+            }
+
+            for (const auto& spark : sparks)
+            {
+                const QRect cell(spark.i*gridCell,spark.j*gridCell,gridCell,gridCell);
+                const double level=sparkLevel(spark.i,spark.j);
+                const QRectF part=sparkRect(cell,level);
+                if (holes)
+                {
+                    painter.fillRect(part,sheetColor);
+                }
+                drawSpark(painter,part,cell,spark.i,spark.j,level);
+            }
+
             drawGlow(painter,easeOutCubic(introProgress/0.45));
             drawBadge(painter,1.0,QPointF{},1.0);
         }
@@ -608,14 +806,19 @@ class RevealOverlay_p
                     }
 
                     const QRect cell(i*cs,j*cs,cs,cs);
+                    // a spark of the busy phase keeps going on a cell the wave has not reached yet
+                    const double level=(cs==gridCell) ? sparkLevel(i,j) : 0.0;
                     if (local<=0.0)
                     {
                         fill.setAlpha(baseAlpha);
-                        painter.fillRect(cell,fill);
+                        const QRectF part=sparkRect(cell,level);
+                        painter.fillRect(part,fill);
+                        drawSpark(painter,part,cell,i,j,level);
                         continue;
                     }
 
-                    const double gone=easeInQuad(local);
+                    // a cell that was shrunk by its spark does not grow back before it clears
+                    const double gone=std::max(easeInQuad(local),busyCellShrink*level);
                     const double side=cs*(1.0-gone);
                     QRectF shrunk(0.0,0.0,side,side);
                     shrunk.moveCenter(center);
@@ -688,6 +891,9 @@ class RevealOverlay_p
             holdTimer->stop();
             introAnim->stop();
             revealAnim->stop();
+            busyStartTimer->stop();
+            busyTimer->stop();
+            clearSparks();
         }
 };
 
@@ -773,10 +979,59 @@ RevealOverlay::RevealOverlay(QWidget* host)
         }
     );
 
+    // The busy phase starts once the intro is over and the content is still not ready (see showClosed()).
+    pimpl->busyStartTimer=new QTimer(this);
+    pimpl->busyStartTimer->setSingleShot(true);
+    connect(
+        pimpl->busyStartTimer,
+        &QTimer::timeout,
+        this,
+        [this]()
+        {
+            if (pimpl->state!=RevealOverlay_p::State::Closed || !pimpl->busyAllowed())
+            {
+                return;
+            }
+            pimpl->busyLifeTicks=std::clamp(pimpl->busyCellLifeMs/std::max(1,pimpl->busyTickMs),2,255);
+            pimpl->busyTimer->start(pimpl->busyTickMs);
+        }
+    );
+
+    pimpl->busyTimer=new QTimer(this);
+    pimpl->busyTimer->setTimerType(Qt::CoarseTimer);
+    connect(pimpl->busyTimer,&QTimer::timeout,this,&RevealOverlay::busyTick);
+
     setGeometry(host->rect());
     host->installEventFilter(this);
 
     hide();
+}
+
+//--------------------------------------------------------------------------
+
+void RevealOverlay::busyTick()
+{
+    using State=RevealOverlay_p::State;
+
+    if (pimpl->state==State::Idle)
+    {
+        pimpl->busyTimer->stop();
+        pimpl->clearSparks();
+        return;
+    }
+
+    // New sparks only while the content is not ready; after open() the lit ones fade out, and while the reveal
+    // runs they keep ageing under it (its own frames repaint everything, so no update here).
+    const bool spawn=pimpl->state==State::Closed && pimpl->busyAllowed();
+    const QRegion dirty=pimpl->stepSparks(this,spawn);
+    if (pimpl->state!=State::Opening && !dirty.isEmpty())
+    {
+        update(dirty);
+    }
+    if (!spawn && pimpl->sparks.empty())
+    {
+        pimpl->busyTimer->stop();
+    }
 }
 
 //--------------------------------------------------------------------------
@@ -886,6 +1141,11 @@ void RevealOverlay::showClosed()
     else
     {
         pimpl->introProgress=1.0;
+    }
+
+    if (pimpl->busyAllowed())
+    {
+        pimpl->busyStartTimer->start(pimpl->introDurationMs+pimpl->busyDelayMs);
     }
 
     raise();
@@ -1134,6 +1394,73 @@ void RevealOverlay::setGlyphColor(const QColor& color)
     pimpl->glyphColor=color;
     pimpl->layersDirty=true;
     update();
+}
+
+//--------------------------------------------------------------------------
+
+double RevealOverlay::busyDensity() const noexcept
+{
+    return pimpl->busyDensity;
+}
+
+void RevealOverlay::setBusyDensity(double value)
+{
+    pimpl->busyDensity=std::clamp(value,0.0,0.5);
+}
+
+//--------------------------------------------------------------------------
+
+int RevealOverlay::busyDelayMs() const noexcept
+{
+    return pimpl->busyDelayMs;
+}
+
+void RevealOverlay::setBusyDelayMs(int value)
+{
+    pimpl->busyDelayMs=std::max(0,value);
+}
+
+//--------------------------------------------------------------------------
+
+int RevealOverlay::busyTickMs() const noexcept
+{
+    return pimpl->busyTickMs;
+}
+
+void RevealOverlay::setBusyTickMs(int value)
+{
+    pimpl->busyTickMs=std::max(16,value);
+}
+
+//--------------------------------------------------------------------------
+
+int RevealOverlay::busyCellLifeMs() const noexcept
+{
+    return pimpl->busyCellLifeMs;
+}
+
+void RevealOverlay::setBusyCellLifeMs(int value)
+{
+    pimpl->busyCellLifeMs=std::max(0,value);
+}
+
+//--------------------------------------------------------------------------
+
+double RevealOverlay::busyCellShrink() const noexcept
+{
+    return pimpl->busyCellShrink;
+}
+
+void RevealOverlay::setBusyCellShrink(double value)
+{
+    pimpl->busyCellShrink=std::clamp(value,0.0,0.9);
+}
+
+//--------------------------------------------------------------------------
+
+bool RevealOverlay::isBusyAnimating() const noexcept
+{
+    return pimpl->busyTimer->isActive();
 }
 
 //--------------------------------------------------------------------------
