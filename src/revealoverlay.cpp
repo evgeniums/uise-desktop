@@ -1537,6 +1537,22 @@ bool RevealOverlay::isBusyAnimating() const noexcept
 
 //--------------------------------------------------------------------------
 
+void RevealOverlay::calmBusy(int resumeAfterMs)
+{
+    pimpl->busyStartTimer->stop();
+    pimpl->busyTimer->stop();
+    pimpl->clearSparks();
+
+    // resumes through the same start as after the intro (it checks the state and the effect again when it fires)
+    if (resumeAfterMs>=0 && pimpl->state==RevealOverlay_p::State::Closed && pimpl->busyAllowed())
+    {
+        pimpl->busyStartTimer->start(resumeAfterMs);
+    }
+    update();
+}
+
+//--------------------------------------------------------------------------
+
 void RevealOverlay::resizeEvent(QResizeEvent* event)
 {
     QFrame::resizeEvent(event);

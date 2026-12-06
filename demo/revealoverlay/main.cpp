@@ -322,6 +322,11 @@ int main(int argc, char *argv[])
     actionsLayout->addWidget(openButton);
     auto* playAllButton=new QPushButton(QStringLiteral("Play all effects"));
     actionsLayout->addWidget(playAllButton);
+    auto* stepButton=new QPushButton(QStringLiteral("Next step + GUI block"));
+    stepButton->setToolTip(QStringLiteral(
+        "While loading: calm the busy phase, swap the badge for a second step and block the event loop for 1 s, "
+        "the way the app opening does when the window builds its content after the data is open."));
+    actionsLayout->addWidget(stepButton);
     auto* cancelButton=new QPushButton(QStringLiteral("Dismiss"));
     actionsLayout->addWidget(cancelButton);
     auto* themeButton=new QPushButton(QStringLiteral("Toggle light/dark"));
@@ -464,6 +469,25 @@ int main(int argc, char *argv[])
             *playAllIndex=0;
             effectCombo->setCurrentIndex(0);
             openChat();
+        }
+    );
+
+    QObject::connect(stepButton,&QPushButton::clicked,overlay,
+        [=]()
+        {
+            if (!overlay->isActive() || overlay->isOpening())
+            {
+                return;
+            }
+            overlay->calmBusy(400);
+            auto* badge=new RevealBadge();
+            badge->setIcon(QStringLiteral("lockOpen"));
+            badge->addCheckItem(QStringLiteral("Opening your chats"),QStringLiteral("key"));
+            overlay->setBadge(badge);
+            // the calm frame must be on screen before the block
+            overlay->repaint();
+            statusLabel->setText(QStringLiteral("GUI blocked for 1 s..."));
+            blockGui(1000);
         }
     );
 

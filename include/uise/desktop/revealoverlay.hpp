@@ -291,6 +291,18 @@ class UISE_DESKTOP_EXPORT RevealOverlay : public QFrame
         /** @brief True while the busy phase has lit cells or is spawning them. */
         bool isBusyAnimating() const noexcept;
 
+        /**
+         * @brief Calm the busy phase at once: the lit cells clear and no new ones light up.
+         * @param resumeAfterMs The busy phase starts again after this long if the overlay is still closed; negative:
+         *  not before the next showClosed().
+         *
+         * For a moment when the GUI thread is about to be blocked (a window builds its content): a frozen frame of lit
+         * cells looks like a hang, a calm sheet with its badge does not. Call repaint() after it, together with a new
+         * badge if the step changed, so the calm frame is on screen before the block. A resume timer cannot fire while
+         * the thread is blocked, so it fires once the block is over.
+         */
+        void calmBusy(int resumeAfterMs=-1);
+
     signals:
 
         /** @brief The reveal has started. */
