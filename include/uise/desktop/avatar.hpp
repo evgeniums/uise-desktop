@@ -413,7 +413,9 @@ class UISE_DESKTOP_EXPORT AvatarWidget : public RoundedImage
         constexpr static const double DefaultFontSizeRation=0.37;
         constexpr static const double CornerImageSizeRatio=0.27;
         constexpr static const double NonameImageSizeRatio=0.7;
-        constexpr static const double PlaceholderImageSizeRatio=0.55;
+        //! Of the avatar's size: a tabler outline icon draws inside about 2/3 of its box, so 0.7 makes the drawing about
+        //! 0.45 of the diameter, close to the initials, and keeps its corners well inside the circle.
+        constexpr static const double PlaceholderImageSizeRatio=0.7;
         constexpr static QRgb DefaultCornerCircleColor=0x0038b000;
         constexpr static QRgb DefaultFontColor=0x00FFFFFF;
 
