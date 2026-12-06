@@ -57,17 +57,22 @@ class ChatMessageForwardHeader_p
         //! The clickable author-title portion -- see ChatMessageForwardHeader::eventFilter().
         ElidedLabel* authorLabel=nullptr;
         ElidedLabel* suffixLabel=nullptr;
+        //! The second line, under the title row -- see ChatMessageForwardHeader::setOriginText().
+        ElidedLabel* originLabel=nullptr;
 
         QString authorTitle;
         QString authorId;
         QString titleFormat;
         bool authorClickable=true;
+        bool originClickable=false;
         int maxWidthHint=DefaultMaxWidthHint;
 
         //! Matches ReplyPreview's own latch: a press only marks the label down, letting a press
         //! dragged out before release cancel the click -- see ReplyPreview::mousePressEvent()/
         //! mouseReleaseEvent().
         bool pressed=false;
+        //! The same latch for the origin line.
+        bool originPressed=false;
 };
 
 //--------------------------------------------------------------------------
@@ -78,7 +83,11 @@ ChatMessageForwardHeader::ChatMessageForwardHeader(QWidget* parent)
 {
     pimpl->titleFormat=tr("Forwarded from %1");
 
-    pimpl->layout=Layout::horizontal(this);
+    // The title row, and the origin line under it.
+    auto* vlayout=Layout::vertical(this);
+    pimpl->layout=new QHBoxLayout();
+    Layout::clear(pimpl->layout);
+    vlayout->addLayout(pimpl->layout);
 
     pimpl->prefixLabel=new ElidedLabel(this);
     pimpl->prefixLabel->setObjectName("forwardPrefix");
@@ -101,9 +110,18 @@ ChatMessageForwardHeader::ChatMessageForwardHeader(QWidget* parent)
     pimpl->suffixLabel->setMaxLines(1);
     pimpl->layout->addWidget(pimpl->suffixLabel);
 
+    pimpl->originLabel=new ElidedLabel(this);
+    pimpl->originLabel->setObjectName("forwardOrigin");
+    pimpl->originLabel->setElideMode(Qt::ElideRight);
+    pimpl->originLabel->setMaxLines(1);
+    pimpl->originLabel->installEventFilter(this);
+    pimpl->originLabel->setVisible(false);
+    vlayout->addWidget(pimpl->originLabel);
+
     setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Fixed);
 
     setAuthorClickable(true);
+    setOriginClickable(false);
     refresh();
 }
 
@@ -179,6 +197,43 @@ bool ChatMessageForwardHeader::isAuthorClickable() const
 
 //--------------------------------------------------------------------------
 
+void ChatMessageForwardHeader::setOriginText(QString text)
+{
+    pimpl->originLabel->setText(text);
+    pimpl->originLabel->setVisible(!text.isEmpty());
+    updateGeometry();
+}
+
+//--------------------------------------------------------------------------
+
+QString ChatMessageForwardHeader::originText() const
+{
+    return pimpl->originLabel->text();
+}
+
+//--------------------------------------------------------------------------
+
+void ChatMessageForwardHeader::setOriginClickable(bool enable)
+{
+    pimpl->originClickable=enable;
+    pimpl->originLabel->setCursor(enable ? Qt::PointingHandCursor : Qt::ArrowCursor);
+    if (!enable)
+    {
+        pimpl->originPressed=false;
+    }
+    // forwardpreview.qss underlines and colours the line on hover only when it is clickable
+    Style::setStyleProperty(pimpl->originLabel,"clickable",enable);
+}
+
+//--------------------------------------------------------------------------
+
+bool ChatMessageForwardHeader::isOriginClickable() const
+{
+    return pimpl->originClickable;
+}
+
+//--------------------------------------------------------------------------
+
 void ChatMessageForwardHeader::setMaxWidthHint(int width) noexcept
 {
     pimpl->maxWidthHint=width;
@@ -223,8 +278,16 @@ int ChatMessageForwardHeader::bubbleWidthHint(int forMaxWidth)
     }
 
     // Note: no layout spacing term is added between the three labels above -- correct only
-    // because Layout::horizontal() zeroes margins/spacing (Layout::create()); any spacing added
+    // because Layout::clear() zeroes margins/spacing of the row; any spacing added
     // to this row later would silently under-measure the header.
+
+    // The origin line is under the row: the wider of the two counts. forwardpreview.qss gives it a vertical margin only,
+    // so nothing horizontal is missing from its width hint.
+    if (pimpl->originLabel->isVisibleTo(this))
+    {
+        textWidth=qMax(textWidth,pimpl->originLabel->widthHint());
+    }
+
     auto avail=forMaxWidth-horizontalTotalMargin(this);
     auto natural=qMin(textWidth,pimpl->maxWidthHint);
     natural=qMin(natural,avail);
@@ -263,6 +326,45 @@ void ChatMessageForwardHeader::setSent(bool enable)
 
 bool ChatMessageForwardHeader::eventFilter(QObject* obj, QEvent* event)
 {
+    if (obj==pimpl->originLabel && pimpl->originClickable)
+    {
+        switch (event->type())
+        {
+            case QEvent::MouseButtonPress:
+            {
+                auto* me=static_cast<QMouseEvent*>(event);
+                if (me->button()==Qt::LeftButton)
+                {
+                    pimpl->originPressed=true;
+                }
+                break;
+            }
+
+            case QEvent::MouseButtonRelease:
+            {
+                auto* me=static_cast<QMouseEvent*>(event);
+                if (me->button()==Qt::LeftButton && pimpl->originPressed)
+                {
+                    pimpl->originPressed=false;
+                    if (pimpl->originLabel->rect().contains(me->pos()))
+                    {
+                        emit originClicked();
+                    }
+                }
+                break;
+            }
+
+            case QEvent::Leave:
+            {
+                pimpl->originPressed=false;
+                break;
+            }
+
+            default:
+                break;
+        }
+    }
+
     if (obj==pimpl->authorLabel && pimpl->authorClickable)
     {
         switch (event->type())

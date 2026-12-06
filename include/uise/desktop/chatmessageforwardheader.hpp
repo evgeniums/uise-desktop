@@ -42,7 +42,7 @@ class ChatMessageForwardHeader_p;
 /**
  * @brief Default (and, as of this writing, only) AbstractChatMessageHeader implementation --
  *  renders "Forwarded from {author}" at the top of a bubble, task-message-forwarding.md's
- *  bubble header. Decoration is entirely QSS-driven -- see forwardpreview.qss. Style rules for
+ *  bubble header, and optionally a second line with the origin of the message (setOriginText()). Decoration is entirely QSS-driven -- see forwardpreview.qss. Style rules for
  *  this section must target uise--ChatMessageForwardHeader specifically, not the abstract
  *  uise--AbstractChatMessageHeader base -- Qt type selectors match subclasses, and that base is
  *  shared by every future header implementation.
@@ -90,6 +90,16 @@ class UISE_DESKTOP_EXPORT ChatMessageForwardHeader : public AbstractChatMessageH
         void setAuthorClickable(bool enable);
         bool isAuthorClickable() const;
 
+        //! A second line under the title naming where the message came from, e.g. "Chat title, 12 May 2026 14:03" -- the
+        //! host formats it. Empty, the default, hides the line.
+        void setOriginText(QString text);
+        QString originText() const;
+
+        //! Whether the origin line reacts to clicks (cursor, hover, originClicked()). Default false: an origin that the
+        //! host cannot open (no ids, another account) is shown as plain text.
+        void setOriginClickable(bool enable);
+        bool isOriginClickable() const;
+
         void setMaxWidthHint(int width) noexcept;
         int maxWidthHint() const noexcept;
 
@@ -103,6 +113,9 @@ class UISE_DESKTOP_EXPORT ChatMessageForwardHeader : public AbstractChatMessageH
 
         //! The author-title portion was clicked -- see setAuthorId()'s doc comment.
         void authorClicked();
+
+        //! The origin line was clicked, see setOriginClickable().
+        void originClicked();
 
     protected:
 

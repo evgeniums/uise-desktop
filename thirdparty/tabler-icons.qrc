@@ -248,5 +248,6 @@
         <file>tabler-icons/outline/archive.svg</file>
         <file>tabler-icons/outline/archive-off.svg</file>
         <file>tabler-icons/outline/pinned-off.svg</file>
+        <file>tabler-icons/outline/notebook.svg</file>
     </qresource>
 </RCC>

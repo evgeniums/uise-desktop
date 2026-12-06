@@ -447,6 +447,23 @@ int main(int argc, char *argv[])
     QObject::connect(senderCheck,&QCheckBox::toggled,central,applySenderNames);
     applySenderNames(true);
 
+    // --- origin line under the forward header (a forward kept in a notes chat) ---
+
+    auto* originCheck=new QCheckBox(QStringLiteral("Show origin line (received: clickable, sent: plain text)"));
+    originCheck->setChecked(true);
+    rootLayout->addWidget(originCheck);
+    auto applyOrigin=[receivedHeader,sentHeader](bool enable)
+    {
+        receivedHeader->setOriginText(enable ? QStringLiteral("Project chat, 12 May 2026 14:03") : QString{});
+        receivedHeader->setOriginClickable(enable);
+        sentHeader->setOriginText(enable ? QStringLiteral("A chat of another account with a long title that elides, 3 Jan 2025 09:12") : QString{});
+        sentHeader->setOriginClickable(false);
+    };
+    QObject::connect(originCheck,&QCheckBox::toggled,central,applyOrigin);
+    QObject::connect(receivedHeader,&ChatMessageForwardHeader::originClicked,central,[logMsg](){ logMsg(QStringLiteral("received bubble header: originClicked")); });
+    QObject::connect(sentHeader,&ChatMessageForwardHeader::originClicked,central,[logMsg](){ logMsg(QStringLiteral("sent bubble header: originClicked (must never appear)")); });
+    applyOrigin(true);
+
     auto applyForwardData=[forwardBar,receivedHeader,sentHeader,kindCombo]()
     {
         auto kind=static_cast<ReplyMessageKind>(kindCombo->currentData().toInt());

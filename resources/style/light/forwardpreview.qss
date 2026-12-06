@@ -20,6 +20,18 @@ uise--ChatMessageForwardHeader #forwardAuthor QLabel:hover {
 color: #00b4d8;
 }
 
+uise--ChatMessageForwardHeader #forwardOrigin QLabel {
+color: #777777;
+}
+
+uise--ChatMessageForwardHeader #forwardOrigin[clickable="true"] QLabel {
+color: #3e90b1;
+}
+
+uise--ChatMessageForwardHeader #forwardOrigin[clickable="true"] QLabel:hover {
+color: #00b4d8;
+}
+
 uise--AbstractChatMessageComment {
 background-color: rgba(0,0,0,0.04);
 }

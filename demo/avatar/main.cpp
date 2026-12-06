@@ -46,6 +46,15 @@ struct AvatarBuilder
         {
             name.clear();
         }
+        if (name=="notes")
+        {
+            // an object that is not a person: an icon on the generated background instead of the initials
+            auto icon=std::make_shared<SvgIcon>();
+            icon->addFile(":/icons/tabler-icons/outline/notebook.svg");
+            avatar->setPlaceholderSvgIcon(std::move(icon));
+            avatar->setAvatarName("My notes");
+            return avatar;
+        }
 
         if (!name.isEmpty())
         {
@@ -109,7 +118,8 @@ int main(int argc, char *argv[])
                                    "one more missing.png",
                                    "александр сергеевич.png",
                                    "noname",
-                                   "3.jpg"
+                                   "3.jpg",
+                                   "notes"
                                    };
     std::vector<QSize> sizes{QSize{64,64},QSize{128,128},QSize{150,150}};
 
@@ -155,6 +165,14 @@ int main(int argc, char *argv[])
                 {
                     img->setAvatarName(name);
                 }
+            }
+
+            if (name=="notes")
+            {
+                // what the widget draws itself while it has no pixmap from the source
+                auto icon=std::make_shared<SvgIcon>();
+                icon->addFile(":/icons/tabler-icons/outline/notebook.svg");
+                img->setPlaceholderSvgIcon(std::move(icon));
             }
 
             avatarsLayout->addWidget(img,i,j);

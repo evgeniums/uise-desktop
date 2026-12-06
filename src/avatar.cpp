@@ -149,6 +149,15 @@ void Avatar::refreshGeneratedBackground()
 
 //--------------------------------------------------------------------------
 
+void Avatar::setPlaceholderSvgIcon(std::shared_ptr<SvgIcon> icon)
+{
+    m_placeholderSvgIcon=std::move(icon);
+    // generated pixmaps are never cached (see pixmap()), so re-pushing is all it takes
+    updateGeneratedAvatar();
+}
+
+//--------------------------------------------------------------------------
+
 void Avatar::updateProducers(bool forBasePixmap, bool nameData)
 {
     if (!m_avatarSource)
@@ -368,7 +377,15 @@ QPixmap Avatar::generatePixmap(const QSize& size) const
     painter.setPen(Qt::NoPen);
     painter.drawRect(0, 0, size.width(), size.height());
 
-    if (!m_avatarName.empty())
+    if (m_placeholderSvgIcon)
+    {
+        // an object that is not named by letters, e.g. a notes chat
+        painter.setRenderHints(QPainter::SmoothPixmapTransform);
+        auto sz=size * AvatarWidget::PlaceholderImageSizeRatio;
+        QRect r{size.width()/2-sz.width()/2,size.height()/2-sz.height()/2,sz.width(),sz.height()};
+        m_placeholderSvgIcon->paint(&painter,r);
+    }
+    else if (!m_avatarName.empty())
     {
         // draw first letters
         painter.setRenderHints(QPainter::TextAntialiasing);
@@ -691,6 +708,21 @@ void AvatarWidget::fillIfNoPixmap(QPainter* painter)
     painter->setBrush(m_backgroundColor);
     painter->setPen(Qt::NoPen);
     painter->drawRoundedRect(0, 0, width(), height(), xRadius(), yRadius());
+
+    if (m_placeholderSvgIcon)
+    {
+        // an object that is not named by letters, e.g. a notes chat: the icon alone, no initials and no noname icon
+        auto sz=size() * PlaceholderImageSizeRatio;
+        QRect r{width()/2-sz.width()/2,height()/2-sz.height()/2,sz.width(),sz.height()};
+        auto px=m_placeholderSvgIcon->pixmap(sz*pixelRatio,currentSvgIconMode());
+        if (!px.isNull())
+        {
+            px.setDevicePixelRatio(pixelRatio);
+            painter->setRenderHints(QPainter::SmoothPixmapTransform);
+            painter->drawPixmap(r,px);
+        }
+        return;
+    }
 
     if (!m_avatarName.empty())
     {        
