@@ -236,6 +236,8 @@ class RevealOverlay_p
         int busyTickMs=RevealOverlay::DefaultBusyTickMs;
         int busyCellLifeMs=RevealOverlay::DefaultBusyCellLifeMs;
         double busyCellShrink=RevealOverlay::DefaultBusyCellShrink;
+        QColor busyHoleColor=QColor(0xA5,0xC6,0xD7);
+        bool badgeCentered=false;
 
         QTimer* busyStartTimer=nullptr;
         QTimer* busyTimer=nullptr;
@@ -313,23 +315,54 @@ class RevealOverlay_p
             return r;
         }
 
-        // The light of a spark over its part of the sheet: a tint and a glyph that changes as it goes.
-        void drawSpark(QPainter& painter, const QRectF& part, const QRect& cell, int i, int j, double level) const
+        bool hasHoleColor() const noexcept
+        {
+            return busyHoleColor.isValid() && busyHoleColor.alpha()>0;
+        }
+
+        // One cell with a spark, the way a cell of the dissolve clears, but coming back: it shrinks and fades towards a
+        // hole (busyHoleColor, or the host when that has no colour) with a glyph flashing over it, then closes again.
+        // With no shrink it is a tint and a glyph over the whole cell. sheetUnder: the sheet is painted under the cell
+        // already (it must not be when the hole shows the host, see paintClosed()).
+        void drawSparkCell(QPainter& painter, const QRect& cell, int i, int j, double level, bool sheetUnder) const
+        {
+            painter.setOpacity(1.0);
+            if (busyCellShrink>0.0)
+            {
+                if (hasHoleColor())
+                {
+                    painter.fillRect(cell,busyHoleColor);
+                }
+                QColor part=sheetColor;
+                part.setAlphaF(static_cast<float>(sheetColor.alphaF()*(1.0-0.5*busyCellShrink*level)));
+                painter.fillRect(sparkRect(cell,level),part);
+            }
+            else
+            {
+                if (!sheetUnder)
+                {
+                    painter.fillRect(cell,sheetColor);
+                }
+                QColor tint=glyphColor;
+                tint.setAlphaF(static_cast<float>(0.12*level*glyphColor.alphaF()));
+                painter.fillRect(cell,tint);
+            }
+            drawSparkGlyph(painter,cell,i,j,level);
+        }
+
+        // A glyph that changes as the spark goes.
+        void drawSparkGlyph(QPainter& painter, const QRect& cell, int i, int j, double level) const
         {
             if (level<=0.0)
             {
                 return;
             }
-            QColor tint=glyphColor;
-            tint.setAlphaF(static_cast<float>(0.12*level*glyphColor.alphaF()));
-            painter.fillRect(part,tint);
-
             if (!glyphAtlas.isNull())
             {
                 const int age=sparkGrid[static_cast<size_t>(j*gridCols+i)];
                 const double atlasDpr=glyphAtlas.devicePixelRatio();
-                const int g=static_cast<int>(hash01(i,j,age/3+7)*GlyphCount)%GlyphCount;
-                painter.setOpacity(0.9*level);
+                const int g=static_cast<int>(hash01(i,j,age/2+7)*GlyphCount)%GlyphCount;
+                painter.setOpacity(std::min(1.0,1.2*level));
                 painter.drawPixmap(QRectF(cell),glyphAtlas,QRectF(g*glyphCell*atlasDpr,0.0,glyphCell*atlasDpr,glyphCell*atlasDpr));
                 painter.setOpacity(1.0);
             }
@@ -387,6 +420,12 @@ class RevealOverlay_p
                 dirty+=cell;
                 ++lit;
             }
+
+            // many small rectangles make a region costly to build and to clip by: repaint all instead
+            if (sparks.size()>64)
+            {
+                return QRegion(self->rect());
+            }
             return dirty;
         }
 
@@ -403,6 +442,10 @@ class RevealOverlay_p
                     return badgeRect.topLeft()+iconRect.center();
                 }
                 return badgeRect.center();
+            }
+            if (badgeCentered)
+            {
+                return QPointF{self->width()*0.5,self->height()*0.5};
             }
             return QPointF{self->width()*0.5,std::max<double>(badgeMinTop,self->height()*badgeTopRatio)+30.0};
         }
@@ -424,7 +467,9 @@ class RevealOverlay_p
             badge->resize(bw,bh);
             activateLayouts(badge);
 
-            const int top=std::max(badgeMinTop,static_cast<int>(self->height()*badgeTopRatio));
+            // centred (a whole window, where a centred dialog stood before) or near the top (a content area)
+            const int top=badgeCentered ? std::max(badgeMinTop,(self->height()-bh)/2)
+                                        : std::max(badgeMinTop,static_cast<int>(self->height()*badgeTopRatio));
             badgeRect=QRectF(QPointF((self->width()-bw)*0.5,top),QSizeF(bw,bh));
         }
 
@@ -685,10 +730,10 @@ class RevealOverlay_p
         void paintClosed(QPainter& painter, const QRect& rect) const
         {
             painter.setOpacity(1.0);
-            const bool holes=busyCellShrink>0.0 && !sparks.empty();
-            if (holes)
+            // holes that show the host: the sheet must not be painted under the cells of the sparks
+            const bool uncover=busyCellShrink>0.0 && !hasHoleColor() && !sparks.empty();
+            if (uncover)
             {
-                // the sheet around the cells of the sparks, which are filled shrunk below
                 QRegion sheet(rect);
                 for (const auto& spark : sparks)
                 {
@@ -707,14 +752,9 @@ class RevealOverlay_p
             for (const auto& spark : sparks)
             {
                 const QRect cell(spark.i*gridCell,spark.j*gridCell,gridCell,gridCell);
-                const double level=sparkLevel(spark.i,spark.j);
-                const QRectF part=sparkRect(cell,level);
-                if (holes)
-                {
-                    painter.fillRect(part,sheetColor);
-                }
-                drawSpark(painter,part,cell,spark.i,spark.j,level);
+                drawSparkCell(painter,cell,spark.i,spark.j,sparkLevel(spark.i,spark.j),!uncover);
             }
+            painter.setOpacity(1.0);
 
             drawGlow(painter,easeOutCubic(introProgress/0.45));
             drawBadge(painter,1.0,QPointF{},1.0);
@@ -810,10 +850,15 @@ class RevealOverlay_p
                     const double level=(cs==gridCell) ? sparkLevel(i,j) : 0.0;
                     if (local<=0.0)
                     {
-                        fill.setAlpha(baseAlpha);
-                        const QRectF part=sparkRect(cell,level);
-                        painter.fillRect(part,fill);
-                        drawSpark(painter,part,cell,i,j,level);
+                        if (level>0.0)
+                        {
+                            drawSparkCell(painter,cell,i,j,level,false);
+                        }
+                        else
+                        {
+                            fill.setAlpha(baseAlpha);
+                            painter.fillRect(cell,fill);
+                        }
                         continue;
                     }
 
@@ -1453,7 +1498,34 @@ double RevealOverlay::busyCellShrink() const noexcept
 
 void RevealOverlay::setBusyCellShrink(double value)
 {
-    pimpl->busyCellShrink=std::clamp(value,0.0,0.9);
+    pimpl->busyCellShrink=std::clamp(value,0.0,1.0);
+}
+
+//--------------------------------------------------------------------------
+
+QColor RevealOverlay::busyHoleColor() const
+{
+    return pimpl->busyHoleColor;
+}
+
+void RevealOverlay::setBusyHoleColor(const QColor& color)
+{
+    pimpl->busyHoleColor=color;
+    update();
+}
+
+//--------------------------------------------------------------------------
+
+bool RevealOverlay::isBadgeCentered() const noexcept
+{
+    return pimpl->badgeCentered;
+}
+
+void RevealOverlay::setBadgeCentered(bool enable)
+{
+    pimpl->badgeCentered=enable;
+    pimpl->badgeDirty=true;
+    update();
 }
 
 //--------------------------------------------------------------------------

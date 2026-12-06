@@ -5,4 +5,6 @@ uise--RevealOverlay {
 qproperty-sheetColor: #D2E2EB;
 qproperty-glowColor: #E4F0F3;
 qproperty-glyphColor: #5F9A9C;
+/* the holes of the busy phase: the chat background itself (light/chat.qss), the colour the reveal opens onto */
+qproperty-busyHoleColor: #A5C6D7;
 }

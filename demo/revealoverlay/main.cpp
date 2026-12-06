@@ -247,6 +247,11 @@ int main(int argc, char *argv[])
         "it has built its rows, to see how each effect copes with dropped frames."));
     controlsLayout->addWidget(busyCheck);
 
+    auto* centeredCheck=new QCheckBox(QStringLiteral("Centred badge"));
+    centeredCheck->setToolTip(QStringLiteral(
+        "The badge in the middle of the overlay, as on a cover of a whole window (the app opening), instead of near the top."));
+    controlsLayout->addWidget(centeredCheck);
+
     controlsLayout->addStretch(1);
 
     auto* timingFrame=new QFrame();
@@ -296,7 +301,7 @@ int main(int argc, char *argv[])
 
     auto* densitySpin=addBusySpin(QStringLiteral("Lit cells, %:"),30,1,static_cast<int>(std::lround(overlay->busyDensity()*100.0)),
         QStringLiteral("Share of the cells lit at a time; 0 turns the busy phase off."));
-    auto* shrinkSpin=addBusySpin(QStringLiteral("Cell shrink, %:"),90,5,static_cast<int>(std::lround(overlay->busyCellShrink()*100.0)),
+    auto* shrinkSpin=addBusySpin(QStringLiteral("Cell shrink, %:"),100,5,static_cast<int>(std::lround(overlay->busyCellShrink()*100.0)),
         QStringLiteral("How far a lit cell shrinks at its peak, so the content area shows through; 0 keeps the sheet whole."));
     auto* busyDelaySpin=addBusySpin(QStringLiteral("Delay, ms:"),3000,50,overlay->busyDelayMs(),
         QStringLiteral("The busy phase starts this long after the intro: a fast load never sees it."));
@@ -339,6 +344,7 @@ int main(int argc, char *argv[])
         overlay->setBusyDelayMs(busyDelaySpin->value());
         overlay->setBusyCellLifeMs(lifeSpin->value());
         overlay->setBusyTickMs(tickSpin->value());
+        overlay->setBadgeCentered(centeredCheck->isChecked());
     };
 
     auto fillMessages=[=]()

@@ -75,12 +75,14 @@ class RevealOverlay_p;
  * it tends to do right after a page has built its rows.
  *
  * Busy phase (dissolve effect only): when the content is still not ready busyDelayMs after the
- * intro, random cells of the sheet start to "decrypt": a cell lights up with a changing glyph and
- * goes quiet again (busyCellLifeMs), about busyDensity of the cells at a time, the area of the badge
- * left calm. With busyCellShrink above zero a lit cell also shrinks a little, so the host shows
- * through for a moment. It stops spawning at open(); the reveal then dissolves the sheet from
- * wherever the busy phase is, with no visible switch. A tick (busyTickMs) repaints only the cells
- * that changed, and a random pattern does not look jerky when the GUI thread skips some ticks.
+ * intro, random cells of the sheet start to "decrypt", the way the last cells of the dissolve clear
+ * but coming back: a cell shrinks and fades towards a hole (busyHoleColor, or the host when that is
+ * transparent) with a glyph flashing over it, then closes again (busyCellLifeMs), about busyDensity
+ * of the cells at a time, the area of the badge left calm. With busyCellShrink 0 a cell only gets a
+ * tint and a glyph. It stops spawning at open(); the reveal then dissolves the sheet from wherever
+ * the busy phase is, with no visible switch. A tick (busyTickMs) repaints the changed cells (all of
+ * the overlay once there are many), and a random pattern does not look jerky when the GUI thread
+ * skips some ticks.
  * busyDensity 0 turns the phase off. Used without a badge, the overlay is a general cover for
  * loading encrypted content.
  *
@@ -137,8 +139,16 @@ class UISE_DESKTOP_EXPORT RevealOverlay : public QFrame
     //! QSS: qproperty-busyCellLifeMs: 630; -- how long one cell stays lit.
     Q_PROPERTY(int busyCellLifeMs READ busyCellLifeMs WRITE setBusyCellLifeMs)
 
-    //! QSS: qproperty-busyCellShrink: 0; -- how far a lit cell shrinks at its peak, 0..0.9 of its edge.
+    //! QSS: qproperty-busyCellShrink: 0.85; -- how far a lit cell shrinks at its peak, 0..1 of its edge; 0: a tint and
+    //! a glyph over the whole cell, nothing opens.
     Q_PROPERTY(double busyCellShrink READ busyCellShrink WRITE setBusyCellShrink)
+
+    //! QSS: qproperty-busyHoleColor: #A5C6D7; -- what a shrinking cell of the busy phase shows; transparent: the host.
+    Q_PROPERTY(QColor busyHoleColor READ busyHoleColor WRITE setBusyHoleColor)
+
+    //! The badge is centred vertically instead of placed by badgeTopRatio. Deliberately not set in the library's own
+    //! QSS (a QSS value wins on every repolish): for a consumer that covers a whole window, see setBadgeCentered().
+    Q_PROPERTY(bool badgeCentered READ isBadgeCentered WRITE setBadgeCentered)
 
     public:
 
@@ -159,11 +169,11 @@ class UISE_DESKTOP_EXPORT RevealOverlay : public QFrame
         constexpr static const double DefaultBadgeTopRatio=0.15;
         constexpr static const int DefaultBadgeMinTop=24;
         constexpr static const int DefaultDissolveCellSize=22;
-        constexpr static const double DefaultBusyDensity=0.05;
-        constexpr static const int DefaultBusyDelayMs=300;
-        constexpr static const int DefaultBusyTickMs=70;
-        constexpr static const int DefaultBusyCellLifeMs=630;
-        constexpr static const double DefaultBusyCellShrink=0.0;
+        constexpr static const double DefaultBusyDensity=0.12;
+        constexpr static const int DefaultBusyDelayMs=150;
+        constexpr static const int DefaultBusyTickMs=40;
+        constexpr static const int DefaultBusyCellLifeMs=320;
+        constexpr static const double DefaultBusyCellShrink=0.85;
 
         explicit RevealOverlay(QWidget* host);
 
@@ -271,6 +281,12 @@ class UISE_DESKTOP_EXPORT RevealOverlay : public QFrame
 
         double busyCellShrink() const noexcept;
         void setBusyCellShrink(double value);
+
+        QColor busyHoleColor() const;
+        void setBusyHoleColor(const QColor& color);
+
+        bool isBadgeCentered() const noexcept;
+        void setBadgeCentered(bool enable);
 
         /** @brief True while the busy phase has lit cells or is spawning them. */
         bool isBusyAnimating() const noexcept;

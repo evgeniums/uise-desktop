@@ -12,14 +12,18 @@
  * qproperty-dissolveCellSize - edge of one cell of the "dissolve" effect, px.
  *
  * The busy phase of "dissolve" (see revealoverlay.hpp): while the content is still not ready after
- * the intro, random cells light up with changing glyphs.
+ * the intro, random cells shrink towards a hole with a glyph flashing over them and close again.
  * qproperty-busyDensity      - share of the cells lit at a time, 0 turns the busy phase off.
  * qproperty-busyDelayMs      - it starts this long after the end of the intro, ms: a fast load
  *   never sees it.
- * qproperty-busyTickMs       - one step, ms (about 14 steps a second; only changed cells repaint).
+ * qproperty-busyTickMs       - one step, ms (25 steps a second; few lit cells repaint alone).
  * qproperty-busyCellLifeMs   - how long one cell stays lit, ms.
- * qproperty-busyCellShrink   - how far a lit cell shrinks at its peak (0..0.9 of its edge), so the
- *   host shows through; 0 keeps the sheet whole until the reveal.
+ * qproperty-busyCellShrink   - how far a lit cell shrinks at its peak (0..1 of its edge); 0 keeps
+ *   the sheet whole (a tint and a glyph only). The hole shows busyHoleColor, set per theme in
+ *   light/ and dark/revealoverlay.qss (transparent: the host shows through).
+ *
+ * qproperty-badgeCentered is deliberately NOT set here, for the same reason as effect: a consumer
+ *   that covers a whole window calls setBadgeCentered(true).
  *
  * qproperty-effect is deliberately NOT set here ("seal" | "iris" | "dissolve" | "curtain",
  *   default "dissolve"): a qproperty-* value from QSS wins on every repolish, e.g. a theme reload, so
@@ -36,9 +40,9 @@ qproperty-revealDurationMs: 450;
 qproperty-badgeTopRatio: 0.15;
 qproperty-badgeMinTop: 24;
 qproperty-dissolveCellSize: 22;
-qproperty-busyDensity: 0.05;
-qproperty-busyDelayMs: 300;
-qproperty-busyTickMs: 70;
-qproperty-busyCellLifeMs: 630;
-qproperty-busyCellShrink: 0;
+qproperty-busyDensity: 0.12;
+qproperty-busyDelayMs: 150;
+qproperty-busyTickMs: 40;
+qproperty-busyCellLifeMs: 320;
+qproperty-busyCellShrink: 0.85;
 }
