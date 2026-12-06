@@ -74,6 +74,16 @@ class RevealOverlay_p;
  * the overlay hides, so the reveal stays smooth even when the GUI thread drops some frames, which
  * it tends to do right after a page has built its rows.
  *
+ * Busy phase (dissolve effect only): when the content is still not ready busyDelayMs after the
+ * intro, random cells of the sheet start to "decrypt": a cell lights up with a changing glyph and
+ * goes quiet again (busyCellLifeMs), about busyDensity of the cells at a time, the area of the badge
+ * left calm. With busyCellShrink above zero a lit cell also shrinks a little, so the host shows
+ * through for a moment. It stops spawning at open(); the reveal then dissolves the sheet from
+ * wherever the busy phase is, with no visible switch. A tick (busyTickMs) repaints only the cells
+ * that changed, and a random pattern does not look jerky when the GUI thread skips some ticks.
+ * busyDensity 0 turns the phase off. Used without a badge, the overlay is a general cover for
+ * loading encrypted content.
+ *
  * The badge is kept as a hidden child and only rendered: changes to it after setBadge() are picked
  * up at the next showClosed().
  *
@@ -115,6 +125,21 @@ class UISE_DESKTOP_EXPORT RevealOverlay : public QFrame
     //! QSS: qproperty-glyphColor: #5F9A9C; -- glyphs of the dissolve effect.
     Q_PROPERTY(QColor glyphColor READ glyphColor WRITE setGlyphColor)
 
+    //! QSS: qproperty-busyDensity: 0.05; -- share of the cells lit at a time in the busy phase, 0 turns it off.
+    Q_PROPERTY(double busyDensity READ busyDensity WRITE setBusyDensity)
+
+    //! QSS: qproperty-busyDelayMs: 300; -- the busy phase starts this long after the end of the intro.
+    Q_PROPERTY(int busyDelayMs READ busyDelayMs WRITE setBusyDelayMs)
+
+    //! QSS: qproperty-busyTickMs: 70; -- one step of the busy phase.
+    Q_PROPERTY(int busyTickMs READ busyTickMs WRITE setBusyTickMs)
+
+    //! QSS: qproperty-busyCellLifeMs: 630; -- how long one cell stays lit.
+    Q_PROPERTY(int busyCellLifeMs READ busyCellLifeMs WRITE setBusyCellLifeMs)
+
+    //! QSS: qproperty-busyCellShrink: 0; -- how far a lit cell shrinks at its peak, 0..0.9 of its edge.
+    Q_PROPERTY(double busyCellShrink READ busyCellShrink WRITE setBusyCellShrink)
+
     public:
 
         /** @brief How the content is revealed after open(). */
@@ -134,6 +159,11 @@ class UISE_DESKTOP_EXPORT RevealOverlay : public QFrame
         constexpr static const double DefaultBadgeTopRatio=0.15;
         constexpr static const int DefaultBadgeMinTop=24;
         constexpr static const int DefaultDissolveCellSize=22;
+        constexpr static const double DefaultBusyDensity=0.05;
+        constexpr static const int DefaultBusyDelayMs=300;
+        constexpr static const int DefaultBusyTickMs=70;
+        constexpr static const int DefaultBusyCellLifeMs=630;
+        constexpr static const double DefaultBusyCellShrink=0.0;
 
         explicit RevealOverlay(QWidget* host);
 
@@ -227,6 +257,24 @@ class UISE_DESKTOP_EXPORT RevealOverlay : public QFrame
         QColor glyphColor() const;
         void setGlyphColor(const QColor& color);
 
+        double busyDensity() const noexcept;
+        void setBusyDensity(double value);
+
+        int busyDelayMs() const noexcept;
+        void setBusyDelayMs(int value);
+
+        int busyTickMs() const noexcept;
+        void setBusyTickMs(int value);
+
+        int busyCellLifeMs() const noexcept;
+        void setBusyCellLifeMs(int value);
+
+        double busyCellShrink() const noexcept;
+        void setBusyCellShrink(double value);
+
+        /** @brief True while the busy phase has lit cells or is spawning them. */
+        bool isBusyAnimating() const noexcept;
+
     signals:
 
         /** @brief The reveal has started. */
@@ -253,6 +301,7 @@ class UISE_DESKTOP_EXPORT RevealOverlay : public QFrame
     private:
 
         void startOpening();
+        void busyTick();
 
         std::unique_ptr<RevealOverlay_p> pimpl;
 };

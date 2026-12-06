@@ -23,6 +23,7 @@ You may select, at your option, one of the above-listed licenses.
 
 /****************************************************************************/
 
+#include <cmath>
 #include <memory>
 
 #include <QApplication>
@@ -264,12 +265,48 @@ int main(int argc, char *argv[])
         return spin;
     };
 
-    auto* loadSpin=addSpin(QStringLiteral("Load, ms:"),10000,100,1200);
+    // long enough by default for the busy phase of the dissolve to show (it starts after intro + delay)
+    auto* loadSpin=addSpin(QStringLiteral("Load, ms:"),10000,100,2500);
     auto* introSpin=addSpin(QStringLiteral("Intro, ms:"),3000,50,overlay->introDurationMs());
     auto* holdSpin=addSpin(QStringLiteral("Min closed, ms:"),5000,50,overlay->minClosedMs());
     auto* revealSpin=addSpin(QStringLiteral("Reveal, ms:"),5000,50,overlay->revealDurationMs());
 
     timingLayout->addStretch(1);
+
+    // The busy phase of the cipher dissolve: cells "decrypting" while the load is still running.
+    auto* busyFrame=new QFrame();
+    auto* busyLayout=Layout::horizontal(busyFrame);
+    busyLayout->setSpacing(8);
+    rootLayout->addWidget(busyFrame);
+    busyLayout->addWidget(new QLabel(QStringLiteral("Busy phase (dissolve):")));
+
+    auto addBusySpin=[busyLayout](const QString& label, int max, int step, int value, const QString& tooltip)
+    {
+        auto* title=new QLabel(label);
+        title->setToolTip(tooltip);
+        busyLayout->addWidget(title);
+        auto* spin=new QSpinBox();
+        spin->setRange(0,max);
+        spin->setSingleStep(step);
+        spin->setValue(value);
+        spin->setToolTip(tooltip);
+        busyLayout->addWidget(spin);
+        return spin;
+    };
+
+    auto* densitySpin=addBusySpin(QStringLiteral("Lit cells, %:"),30,1,static_cast<int>(std::lround(overlay->busyDensity()*100.0)),
+        QStringLiteral("Share of the cells lit at a time; 0 turns the busy phase off."));
+    auto* shrinkSpin=addBusySpin(QStringLiteral("Cell shrink, %:"),90,5,static_cast<int>(std::lround(overlay->busyCellShrink()*100.0)),
+        QStringLiteral("How far a lit cell shrinks at its peak, so the content area shows through; 0 keeps the sheet whole."));
+    auto* busyDelaySpin=addBusySpin(QStringLiteral("Delay, ms:"),3000,50,overlay->busyDelayMs(),
+        QStringLiteral("The busy phase starts this long after the intro: a fast load never sees it."));
+    auto* lifeSpin=addBusySpin(QStringLiteral("Cell life, ms:"),3000,30,overlay->busyCellLifeMs(),
+        QStringLiteral("How long one cell stays lit."));
+    auto* tickSpin=addBusySpin(QStringLiteral("Step, ms:"),500,10,overlay->busyTickMs(),
+        QStringLiteral("One step of the busy phase; only the changed cells repaint."));
+    tickSpin->setMinimum(16);
+
+    busyLayout->addStretch(1);
 
     auto* actionsFrame=new QFrame();
     auto* actionsLayout=Layout::horizontal(actionsFrame);
@@ -297,6 +334,11 @@ int main(int argc, char *argv[])
         overlay->setIntroDurationMs(introSpin->value());
         overlay->setMinClosedMs(holdSpin->value());
         overlay->setRevealDurationMs(revealSpin->value());
+        overlay->setBusyDensity(densitySpin->value()/100.0);
+        overlay->setBusyCellShrink(shrinkSpin->value()/100.0);
+        overlay->setBusyDelayMs(busyDelaySpin->value());
+        overlay->setBusyCellLifeMs(lifeSpin->value());
+        overlay->setBusyTickMs(tickSpin->value());
     };
 
     auto fillMessages=[=]()
