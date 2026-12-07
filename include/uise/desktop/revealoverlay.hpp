@@ -98,8 +98,8 @@ class RevealOverlay_p;
  *
  * Progress bar (setProgressVisible(), off by default): a thin rounded bar under the badge (or where
  * a badge would be) with diagonal stripes sliding over its fill. The fill grows on a slowing curve
- * (progressFillTauMs) towards 90% and, once open() is due, completes to 100% (progressCompleteMs)
- * before the reveal starts. Even a frame frozen while the GUI thread builds the content reads as
+ * (progressFillTauMs) towards 90% and, from open() on, completes to 100% (progressCompleteMs) while
+ * the rest of minClosedMs runs out; the reveal starts when both are over. Even a frame frozen while the GUI thread builds the content reads as
  * work in progress, partly done. Only the rectangle of the bar repaints between other frames.
  *
  * The badge is kept as a hidden child and only rendered: changes to it after setBadge() are picked
@@ -201,7 +201,8 @@ class UISE_DESKTOP_EXPORT RevealOverlay : public QFrame
     //! QSS: qproperty-progressFillTauMs: 1200; -- time constant of the fill: about 57% of the way to 90% after it.
     Q_PROPERTY(int progressFillTauMs READ progressFillTauMs WRITE setProgressFillTauMs)
 
-    //! QSS: qproperty-progressCompleteMs: 180; -- the fill completes to 100% in this long before the reveal.
+    //! QSS: qproperty-progressCompleteMs: 180; -- from open() on the fill completes to 100% in this long, during the
+    //! rest of minClosedMs; it delays the reveal only by what is left of it when the hold is over.
     Q_PROPERTY(int progressCompleteMs READ progressCompleteMs WRITE setProgressCompleteMs)
 
     //! QSS: qproperty-progressStripeMs: 700; -- the stripes slide by one stripe in this long.

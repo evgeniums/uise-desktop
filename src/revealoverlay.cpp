@@ -196,7 +196,7 @@ class RevealOverlay_p
         {
             Idle,       // hidden
             Closed,     // covering, open() not called yet or the minimal closed time is not over
-            Waiting,    // open() was called, waiting for the minimal closed time
+            Waiting,    // open() was called, waiting for the minimal closed time and the completion of the progress bar
             Opening     // the reveal is running
         };
 
@@ -336,7 +336,7 @@ class RevealOverlay_p
         QTimer* progressTimer=nullptr;
         QVariantAnimation* completeAnim=nullptr;
         QRectF progressRect;            // overlay coordinates, see layoutProgress()
-        bool completing=false;          // the fill completes before the reveal, the state is Waiting meanwhile
+        bool completing=false;          // the fill completes from open() on, the state is Waiting meanwhile
         double completeFrom=0.0;
         double completeProgress=0.0;
         double progressFixed=-1.0;      // >=0: the fill no longer follows the clock
@@ -1375,7 +1375,8 @@ RevealOverlay::RevealOverlay(QWidget* host)
         this,
         [this]()
         {
-            if (pimpl->state==RevealOverlay_p::State::Waiting)
+            // a bar still completing starts the reveal itself when it is done (completeAnim)
+            if (pimpl->state==RevealOverlay_p::State::Waiting && !pimpl->completing)
             {
                 startOpening();
             }
@@ -1448,7 +1449,7 @@ RevealOverlay::RevealOverlay(QWidget* host)
         }
     );
 
-    // The fill completes to 100% once the reveal is due, then the reveal starts (see startOpening()).
+    // The fill completes to 100% from open() on, while the rest of the hold runs out; the later of the two starts the reveal.
     pimpl->completeAnim=new QVariantAnimation(this);
     pimpl->completeAnim->setStartValue(0.0);
     pimpl->completeAnim->setEndValue(1.0);
@@ -1479,7 +1480,10 @@ RevealOverlay::RevealOverlay(QWidget* host)
             }
             pimpl->completing=false;
             pimpl->progressFixed=1.0;
-            startOpening();
+            if (!pimpl->holdTimer->isActive())
+            {
+                startOpening();
+            }
         }
     );
 
@@ -1662,39 +1666,44 @@ void RevealOverlay::open()
         return;
     }
 
+    pimpl->state=RevealOverlay_p::State::Waiting;
+
+    // The progress bar completes from now on, while the rest of the hold runs out: it adds time only when the hold is
+    // shorter than its completion. The reveal starts once both are over (holdTimer and completeAnim).
+    if (pimpl->progressVisible && pimpl->progressFixed<0.0)
+    {
+        const double from=pimpl->progressFill();
+        if (pimpl->progressCompleteMs>0 && from<0.999)
+        {
+            pimpl->completing=true;
+            pimpl->completeFrom=from;
+            pimpl->completeProgress=0.0;
+            pimpl->completeAnim->setDuration(pimpl->progressCompleteMs);
+            pimpl->completeAnim->start();
+        }
+        else
+        {
+            pimpl->progressFixed=1.0;
+        }
+    }
+
     const qint64 remaining=static_cast<qint64>(pimpl->minClosedMs)-pimpl->closedTimer.elapsed();
     if (remaining>0)
     {
-        pimpl->state=RevealOverlay_p::State::Waiting;
         pimpl->holdTimer->start(static_cast<int>(remaining));
         return;
     }
 
-    startOpening();
+    if (!pimpl->completing)
+    {
+        startOpening();
+    }
 }
 
 //--------------------------------------------------------------------------
 
 void RevealOverlay::startOpening()
 {
-    // The progress bar completes first. The state is Waiting meanwhile, so open() does nothing, and the aurora and
-    // the stripes keep going.
-    if (pimpl->progressVisible && !pimpl->completing && pimpl->progressFixed<0.0)
-    {
-        const double from=pimpl->progressFill();
-        if (pimpl->progressCompleteMs>0 && from<0.999)
-        {
-            pimpl->state=RevealOverlay_p::State::Waiting;
-            pimpl->completing=true;
-            pimpl->completeFrom=from;
-            pimpl->completeProgress=0.0;
-            pimpl->completeAnim->setDuration(pimpl->progressCompleteMs);
-            pimpl->completeAnim->start();
-            return;
-        }
-        pimpl->progressFixed=1.0;
-    }
-
     // the reveal repaints every frame itself, on the last frame of the aurora frozen, see ensureCaches()
     pimpl->ambientTimer->stop();
     pimpl->progressTimer->stop();
@@ -2130,11 +2139,14 @@ void RevealOverlay::setProgressVisible(bool enable)
         pimpl->progressTimer->stop();
         if (pimpl->completing)
         {
-            // nothing left to complete: go on with the reveal at once
+            // nothing left to complete: the reveal starts as soon as the hold is over
             pimpl->completing=false;
             pimpl->completeAnim->stop();
             pimpl->progressFixed=1.0;
-            startOpening();
+            if (pimpl->state==RevealOverlay_p::State::Waiting && !pimpl->holdTimer->isActive())
+            {
+                startOpening();
+            }
         }
     }
     else if (pimpl->isClosed())

@@ -34,13 +34,14 @@
  *
  * The progress bar under the badge (see revealoverlay.hpp), off unless the consumer calls
  * setProgressVisible(true) (deliberately NOT set here, same reason as effect): a striped bar whose
- * fill creeps towards 90% and completes before the reveal, so even a frozen frame reads as progress.
+ * fill creeps towards 90% and completes from open() on, during the rest of the hold, so even a frozen frame reads as progress.
  * Colours per theme in light/ and dark/revealoverlay.qss.
  * qproperty-progressWidth      - width, px.
  * qproperty-progressHeight     - height, px (round ends).
  * qproperty-progressGap        - space between the badge and the bar, px.
  * qproperty-progressFillTauMs  - time constant of the fill, ms: about half way after it, then slower.
- * qproperty-progressCompleteMs - the fill completes to 100% in this long before the reveal, ms.
+ * qproperty-progressCompleteMs - from open() on the fill completes to 100% in this long, ms, while
+ *   the rest of minClosedMs runs out (only what is left of it after the hold delays the reveal).
  * qproperty-progressStripeMs   - the stripes slide by one stripe in this long, ms.
  *
  * qproperty-badgeCentered is deliberately NOT set here, for the same reason as effect: a consumer
