@@ -7,4 +7,7 @@ qproperty-glowColor: #E4F0F3;
 qproperty-glyphColor: #5F9A9C;
 /* the holes of the busy phase: the chat background itself (light/chat.qss), the colour the reveal opens onto */
 qproperty-busyHoleColor: #A5C6D7;
+/* the aurora: a pale and a deeper tint of the sheet drift across it, a calm play of light and shade */
+qproperty-auroraLightColor: #E6F0F4;
+qproperty-auroraDarkColor: #BCD4E1;
 }

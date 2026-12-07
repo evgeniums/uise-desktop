@@ -313,6 +313,41 @@ int main(int argc, char *argv[])
 
     busyLayout->addStretch(1);
 
+    // The ambient of the closed sheet: what moves while the overlay waits for the content, any effect.
+    auto* ambientFrame=new QFrame();
+    auto* ambientLayout=Layout::horizontal(ambientFrame);
+    ambientLayout->setSpacing(8);
+    rootLayout->addWidget(ambientFrame);
+    ambientLayout->addWidget(new QLabel(QStringLiteral("Ambient:")));
+    auto* ambientCombo=new QComboBox();
+    ambientCombo->addItem(QStringLiteral("None (still sheet)"),static_cast<int>(RevealOverlay::Ambient::None));
+    ambientCombo->addItem(QStringLiteral("Aurora drift"),static_cast<int>(RevealOverlay::Ambient::Aurora));
+    ambientCombo->setCurrentIndex(ambientCombo->findData(static_cast<int>(overlay->ambient())));
+    ambientLayout->addWidget(ambientCombo);
+
+    auto addAmbientSpin=[ambientLayout](const QString& label, int min, int max, int step, int value, const QString& tooltip)
+    {
+        auto* title=new QLabel(label);
+        title->setToolTip(tooltip);
+        ambientLayout->addWidget(title);
+        auto* spin=new QSpinBox();
+        spin->setRange(min,max);
+        spin->setSingleStep(step);
+        spin->setValue(value);
+        spin->setToolTip(tooltip);
+        ambientLayout->addWidget(spin);
+        return spin;
+    };
+
+    auto* auroraPeriodSpin=addAmbientSpin(QStringLiteral("Period, ms:"),500,30000,500,overlay->auroraPeriodMs(),
+        QStringLiteral("One loop of the drift: shorter moves faster."));
+    auto* auroraSizeSpin=addAmbientSpin(QStringLiteral("Blob size, %:"),10,200,5,static_cast<int>(std::lround(overlay->auroraBlobSize()*100.0)),
+        QStringLiteral("Diameter of a blob as a share of the larger side of the overlay."));
+    auto* auroraFrameSpin=addAmbientSpin(QStringLiteral("Frame, ms:"),10,200,1,overlay->auroraFrameMs(),
+        QStringLiteral("One frame of the aurora; each frame is one pass over the overlay."));
+
+    ambientLayout->addStretch(1);
+
     auto* actionsFrame=new QFrame();
     auto* actionsLayout=Layout::horizontal(actionsFrame);
     actionsLayout->setSpacing(8);
@@ -350,6 +385,10 @@ int main(int argc, char *argv[])
         overlay->setBusyCellLifeMs(lifeSpin->value());
         overlay->setBusyTickMs(tickSpin->value());
         overlay->setBadgeCentered(centeredCheck->isChecked());
+        overlay->setAmbient(static_cast<RevealOverlay::Ambient>(ambientCombo->currentData().toInt()));
+        overlay->setAuroraPeriodMs(auroraPeriodSpin->value());
+        overlay->setAuroraBlobSize(auroraSizeSpin->value()/100.0);
+        overlay->setAuroraFrameMs(auroraFrameSpin->value());
     };
 
     auto fillMessages=[=]()
@@ -521,6 +560,7 @@ int main(int argc, char *argv[])
     );
 
     QObject::connect(effectCombo,&QComboBox::currentIndexChanged,overlay,[=](int){applyParams();});
+    QObject::connect(ambientCombo,&QComboBox::currentIndexChanged,overlay,[=](int){applyParams();});
 
     applyParams();
     fillMessages();

@@ -30,6 +30,7 @@ You may select, at your option, one of the above-listed licenses.
 #include <QElapsedTimer>
 #include <QEvent>
 #include <QFont>
+#include <QImage>
 #include <QLayout>
 #include <QLinearGradient>
 #include <QList>
@@ -100,6 +101,21 @@ double hash01(int a, int b, int c=0)
 }
 
 constexpr int GlyphCount=16;
+
+// The aurora is composed at one sample per this many logical px and drawn scaled up: its blobs have no
+// detail, so a small image looks the same and a frame costs one pass over the overlay.
+constexpr int AuroraSample=8;
+
+// How far a blob of the aurora drifts from its base, as a fraction of the overlay.
+constexpr double AuroraAmplitude=0.22;
+
+// not M_PI: MSVC defines it only with _USE_MATH_DEFINES
+constexpr double Pi=3.14159265358979323846;
+
+bool isVisibleColor(const QColor& color)
+{
+    return color.isValid() && color.alpha()>0;
+}
 
 // Polish the widget and all its children, so that a widget that is never shown gets its QSS
 // metrics before its size hint is read.
@@ -255,6 +271,49 @@ class RevealOverlay_p
         int gridCell=0;
         int busyLifeTicks=9;
 
+        // ---- ambient, see composeAurora() ----
+
+        RevealOverlay::Ambient ambient=RevealOverlay::DefaultAmbient;
+        QColor auroraLightColor=QColor(0xE6,0xF0,0xF4);
+        QColor auroraDarkColor=QColor(0xBC,0xD4,0xE1);
+        int auroraPeriodMs=RevealOverlay::DefaultAuroraPeriodMs;
+        int auroraFrameMs=RevealOverlay::DefaultAuroraFrameMs;
+        double auroraBlobSize=RevealOverlay::DefaultAuroraBlobSize;
+
+        QTimer* ambientTimer=nullptr;
+        QImage aurora;              // the sheet with the blobs, one pixel per AuroraSample logical px
+        bool auroraDirty=true;      // compose a new frame at the next paint
+        double auroraSeed=0.0;      // ms: each run starts the drift somewhere else
+        QPixmap sheetLayer;         // the last closed frame at full size, frozen for the reveal
+
+        bool ambientActive() const noexcept
+        {
+            return ambient==RevealOverlay::Ambient::Aurora
+                   && (isVisibleColor(auroraLightColor) || isVisibleColor(auroraDarkColor));
+        }
+
+        bool isClosed() const noexcept
+        {
+            return state==State::Closed || state==State::Waiting;
+        }
+
+        // After a change of the ambient: start or stop its frames, drop what no longer applies.
+        void syncAmbient(QWidget* self)
+        {
+            auroraDirty=true;
+            if (!ambientActive())
+            {
+                ambientTimer->stop();
+                aurora=QImage{};
+                sheetLayer=QPixmap{};
+            }
+            else if (isClosed())
+            {
+                ambientTimer->start(auroraFrameMs);
+            }
+            self->update();
+        }
+
         bool busyAllowed() const noexcept
         {
             return effect==RevealOverlay::Effect::Dissolve && busyDensity>0.0;
@@ -297,8 +356,6 @@ class RevealOverlay_p
             {
                 return 0.0;
             }
-            // not M_PI: MSVC defines it only with _USE_MATH_DEFINES
-            constexpr double Pi=3.14159265358979323846;
             return std::sin(Pi*static_cast<double>(age)/static_cast<double>(busyLifeTicks+1));
         }
 
@@ -333,15 +390,13 @@ class RevealOverlay_p
                 {
                     painter.fillRect(cell,busyHoleColor);
                 }
-                QColor part=sheetColor;
-                part.setAlphaF(static_cast<float>(sheetColor.alphaF()*(1.0-0.5*busyCellShrink*level)));
-                painter.fillRect(sparkRect(cell,level),part);
+                fillSheet(painter,sparkRect(cell,level),1.0-0.5*busyCellShrink*level);
             }
             else
             {
                 if (!sheetUnder)
                 {
-                    painter.fillRect(cell,sheetColor);
+                    fillSheet(painter,QRectF(cell),1.0);
                 }
                 QColor tint=glyphColor;
                 tint.setAlphaF(static_cast<float>(0.12*level*glyphColor.alphaF()));
@@ -528,6 +583,128 @@ class RevealOverlay_p
             glowCenter=badgeRect.center();
         }
 
+        QSize auroraSize(const QWidget* self) const
+        {
+            // a margin of a sample or two, so the scaled-up image covers the edges
+            return QSize{self->width()/AuroraSample+2,self->height()/AuroraSample+2};
+        }
+
+        // One frame of the aurora at the time on the clock of this run: the sheet, and on it large soft blobs, lighter
+        // and darker than the sheet, each on its own Lissajous path and breathing. They fade in with the intro.
+        void composeAurora(const QWidget* self)
+        {
+            auroraDirty=false;
+
+            const QSize size=auroraSize(self);
+            if (aurora.size()!=size)
+            {
+                aurora=QImage(size,QImage::Format_ARGB32_Premultiplied);
+            }
+            aurora.fill(sheetColor);
+
+            const double W=self->width();
+            const double H=self->height();
+            const double t=(closedTimer.isValid() ? static_cast<double>(closedTimer.elapsed()) : 0.0)+auroraSeed;
+            const double theta=2.0*Pi*t/std::max(1,auroraPeriodMs);
+            const double radius=0.5*auroraBlobSize*std::max(W,H);
+            const double fade=easeOutCubic(introProgress);
+            if (radius<1.0 || fade<=0.001)
+            {
+                return;
+            }
+
+            // base position (fraction of the overlay), drift frequencies and phases, breathing frequency and phase
+            struct Blob
+            {
+                double bx, by;
+                double fx, fy;
+                double px, py;
+                double fb, pb;
+                bool light;
+            };
+            static const Blob blobs[]={
+                {0.22,0.30, 1.0,0.8, 0.0,1.3, 1.1,0.0, true},
+                {0.80,0.60, 0.7,1.1, 2.1,0.4, 0.9,2.0, false},
+                {0.40,0.92, 1.3,0.6, 4.2,2.6, 1.3,4.0, true},
+                {0.88,0.08, 0.9,1.2, 1.0,5.0, 0.8,1.0, false}
+            };
+
+            QPainter painter(&aurora);
+            painter.setRenderHint(QPainter::Antialiasing,true);
+            painter.setPen(Qt::NoPen);
+            painter.scale(1.0/AuroraSample,1.0/AuroraSample);
+            // from here on: overlay coordinates
+
+            for (const auto& blob : blobs)
+            {
+                const QColor& base=blob.light ? auroraLightColor : auroraDarkColor;
+                if (!isVisibleColor(base))
+                {
+                    continue;
+                }
+                const double alpha=base.alphaF()*fade*(0.75+0.25*std::sin(theta*blob.fb+blob.pb));
+                const QPointF center{W*(blob.bx+AuroraAmplitude*std::sin(theta*blob.fx+blob.px)),
+                                     H*(blob.by+AuroraAmplitude*std::cos(theta*blob.fy+blob.py))};
+
+                // a smooth falloff, (1-s^2)^2, so no ring shows at any stop
+                QRadialGradient grad(center,radius);
+                for (const double s : {0.0,0.25,0.5,0.75,1.0})
+                {
+                    const double f=(1.0-s*s)*(1.0-s*s);
+                    QColor color=base;
+                    color.setAlphaF(static_cast<float>(alpha*f));
+                    grad.setColorAt(s,color);
+                }
+                painter.setBrush(grad);
+                painter.drawEllipse(center,radius,radius);
+            }
+        }
+
+        // The part area (overlay coordinates) of the aurora, scaled up; smooth with SmoothPixmapTransform.
+        void drawAuroraPart(QPainter& painter, const QRectF& area) const
+        {
+            const QRectF source{area.x()/AuroraSample,area.y()/AuroraSample,area.width()/AuroraSample,area.height()/AuroraSample};
+            painter.drawImage(area,aurora,source);
+        }
+
+        // The last closed frame at full size: the reveal takes its sheet from here, cell by cell, with no seams.
+        void renderSheetLayer(const QWidget* self, double dpr)
+        {
+            const QSize size{std::max(1,static_cast<int>(std::ceil(self->width()*dpr))),
+                             std::max(1,static_cast<int>(std::ceil(self->height()*dpr)))};
+            sheetLayer=QPixmap(size);
+            sheetLayer.setDevicePixelRatio(dpr);
+            sheetLayer.fill(Qt::transparent);
+            QPainter painter(&sheetLayer);
+            painter.setRenderHint(QPainter::SmoothPixmapTransform,true);
+            drawAuroraPart(painter,QRectF(0.0,0.0,self->width(),self->height()));
+        }
+
+        // The sheet over area (overlay coordinates) at opacity: the frozen layer of the reveal, the aurora of the
+        // closed sheet, or the plain colour. Leaves the opacity of the painter at 1.
+        void fillSheet(QPainter& painter, const QRectF& area, double opacity) const
+        {
+            if (opacity<=0.001 || area.isEmpty())
+            {
+                return;
+            }
+            painter.setOpacity(opacity);
+            if (!sheetLayer.isNull())
+            {
+                const double dpr=sheetLayer.devicePixelRatio();
+                painter.drawPixmap(area,sheetLayer,QRectF{area.x()*dpr,area.y()*dpr,area.width()*dpr,area.height()*dpr});
+            }
+            else if (!aurora.isNull())
+            {
+                drawAuroraPart(painter,area);
+            }
+            else
+            {
+                painter.fillRect(area,sheetColor);
+            }
+            painter.setOpacity(1.0);
+        }
+
         // Both halves of the sheet, glow included, exactly as the closed sheet looks, so the first
         // frame of the curtain matches the last closed one. The shadows are painted per frame, see
         // paintCurtain(). Only needed while the curtain is opening.
@@ -547,7 +724,15 @@ class RevealOverlay_p
                 pixmap.fill(Qt::transparent);
 
                 QPainter painter(&pixmap);
-                painter.fillRect(QRectF(0.0,0.0,w,H),sheetColor);
+                if (!sheetLayer.isNull())
+                {
+                    // the frozen aurora, see ensureCaches()
+                    painter.drawPixmap(QPointF(-x,0.0),sheetLayer);
+                }
+                else
+                {
+                    painter.fillRect(QRectF(0.0,0.0,w,H),sheetColor);
+                }
 
                 if (!glow.isNull())
                 {
@@ -615,6 +800,32 @@ class RevealOverlay_p
                 curtainLeft=QPixmap{};
                 curtainRight=QPixmap{};
                 glyphAtlas=QPixmap{};
+                aurora=QImage{};
+                sheetLayer=QPixmap{};
+            }
+
+            if (ambientActive())
+            {
+                const bool fits=!aurora.isNull() && aurora.size()==auroraSize(self);
+                if (state==State::Opening)
+                {
+                    // The reveal keeps the last closed frame: no new one, the drift would only be lost under the
+                    // reveal, and the effects take their sheet cell by cell from one full-size layer.
+                    if (!fits)
+                    {
+                        composeAurora(self);
+                    }
+                    if (sheetLayer.isNull())
+                    {
+                        renderSheetLayer(self,dpr);
+                    }
+                }
+                else if (auroraDirty || !fits)
+                {
+                    // only on a frame of the ambient timer (or a full repaint of the intro): a partial repaint of the
+                    // busy phase must not mix two frames
+                    composeAurora(self);
+                }
             }
 
             if (effect==RevealOverlay::Effect::Curtain && state==State::Opening && curtainLeft.isNull())
@@ -635,6 +846,9 @@ class RevealOverlay_p
             busyStartTimer->stop();
             busyTimer->stop();
             clearSparks();
+            ambientTimer->stop();
+            aurora=QImage{};
+            sheetLayer=QPixmap{};
         }
 
         //--------------------------------------------------------------------------
@@ -741,12 +955,12 @@ class RevealOverlay_p
                 }
                 painter.save();
                 painter.setClipRegion(sheet,Qt::IntersectClip);
-                painter.fillRect(rect,sheetColor);
+                fillSheet(painter,QRectF(rect),1.0);
                 painter.restore();
             }
             else
             {
-                painter.fillRect(rect,sheetColor);
+                fillSheet(painter,QRectF(rect),1.0);
             }
 
             for (const auto& spark : sparks)
@@ -763,8 +977,7 @@ class RevealOverlay_p
         void paintSeal(QPainter& painter, const QRect& rect, double r) const
         {
             const double sheet=1.0-easeOutCubic((r-0.15)/0.85);
-            painter.setOpacity(sheet);
-            painter.fillRect(rect,sheetColor);
+            fillSheet(painter,QRectF(rect),sheet);
             drawGlow(painter,sheet*easeOutCubic(introProgress/0.45));
 
             const double lift=easeOutCubic(r/0.6);
@@ -789,6 +1002,14 @@ class RevealOverlay_p
             painter.setPen(Qt::NoPen);
             painter.setBrush(sheetColor);
             painter.drawPath(sheet);
+            if (!sheetLayer.isNull())
+            {
+                // the plain path above gives the edge its antialiasing, the frozen aurora fills the rest
+                painter.save();
+                painter.setClipPath(sheet);
+                fillSheet(painter,QRectF(rect),1.0);
+                painter.restore();
+            }
 
             // a soft shadow of the sheet's edge onto the content
             if (radius>4.0)
@@ -827,8 +1048,6 @@ class RevealOverlay_p
             const double spread=1.0-cellTime-jitterSpan;
 
             painter.setOpacity(1.0);
-            QColor fill=sheetColor;
-            const int baseAlpha=sheetColor.alpha();
             const bool glyphs=!glyphAtlas.isNull();
             const double atlasDpr=glyphs ? glyphAtlas.devicePixelRatio() : 1.0;
 
@@ -856,8 +1075,7 @@ class RevealOverlay_p
                         }
                         else
                         {
-                            fill.setAlpha(baseAlpha);
-                            painter.fillRect(cell,fill);
+                            fillSheet(painter,QRectF(cell),1.0);
                         }
                         continue;
                     }
@@ -867,8 +1085,7 @@ class RevealOverlay_p
                     const double side=cs*(1.0-gone);
                     QRectF shrunk(0.0,0.0,side,side);
                     shrunk.moveCenter(center);
-                    fill.setAlpha(static_cast<int>(baseAlpha*(1.0-gone)));
-                    painter.fillRect(shrunk,fill);
+                    fillSheet(painter,shrunk,1.0-gone);
 
                     // a glyph flashes on the cell while it starts to clear
                     if (glyphs && local<0.45)
@@ -939,6 +1156,7 @@ class RevealOverlay_p
             busyStartTimer->stop();
             busyTimer->stop();
             clearSparks();
+            ambientTimer->stop();
         }
 };
 
@@ -968,6 +1186,8 @@ RevealOverlay::RevealOverlay(QWidget* host)
                 return;
             }
             pimpl->introProgress=value.toDouble();
+            // the blobs of the aurora fade in with the intro
+            pimpl->auroraDirty=true;
             update();
         }
     );
@@ -1046,6 +1266,25 @@ RevealOverlay::RevealOverlay(QWidget* host)
     pimpl->busyTimer->setTimerType(Qt::CoarseTimer);
     connect(pimpl->busyTimer,&QTimer::timeout,this,&RevealOverlay::busyTick);
 
+    // A frame of the aurora: the next paint composes it at the time on the clock, so a late tick only moves it further.
+    pimpl->ambientTimer=new QTimer(this);
+    pimpl->ambientTimer->setTimerType(Qt::PreciseTimer);
+    connect(
+        pimpl->ambientTimer,
+        &QTimer::timeout,
+        this,
+        [this]()
+        {
+            if (!pimpl->isClosed() || !pimpl->ambientActive())
+            {
+                pimpl->ambientTimer->stop();
+                return;
+            }
+            pimpl->auroraDirty=true;
+            update();
+        }
+    );
+
     setGeometry(host->rect());
     host->installEventFilter(this);
 
@@ -1069,7 +1308,8 @@ void RevealOverlay::busyTick()
     // runs they keep ageing under it (its own frames repaint everything, so no update here).
     const bool spawn=pimpl->state==State::Closed && pimpl->busyAllowed();
     const QRegion dirty=pimpl->stepSparks(this,spawn);
-    if (pimpl->state!=State::Opening && !dirty.isEmpty())
+    // while the aurora runs, its next frame repaints the whole overlay, sparks included
+    if (pimpl->state!=State::Opening && !dirty.isEmpty() && !pimpl->ambientTimer->isActive())
     {
         update(dirty);
     }
@@ -1193,6 +1433,15 @@ void RevealOverlay::showClosed()
         pimpl->busyStartTimer->start(pimpl->introDurationMs+pimpl->busyDelayMs);
     }
 
+    // a run cut short in its reveal leaves its frozen layer behind
+    pimpl->sheetLayer=QPixmap{};
+    pimpl->auroraDirty=true;
+    pimpl->auroraSeed=QRandomGenerator::global()->bounded(static_cast<double>(std::max(1,pimpl->auroraPeriodMs)));
+    if (pimpl->ambientActive())
+    {
+        pimpl->ambientTimer->start(pimpl->auroraFrameMs);
+    }
+
     raise();
     show();
     update();
@@ -1223,6 +1472,9 @@ void RevealOverlay::open()
 
 void RevealOverlay::startOpening()
 {
+    // the reveal repaints every frame itself, on the last frame of the aurora frozen, see ensureCaches()
+    pimpl->ambientTimer->stop();
+
     if (pimpl->revealDurationMs<=0)
     {
         pimpl->state=RevealOverlay_p::State::Idle;
@@ -1525,6 +1777,112 @@ void RevealOverlay::setBadgeCentered(bool enable)
 {
     pimpl->badgeCentered=enable;
     pimpl->badgeDirty=true;
+    update();
+}
+
+//--------------------------------------------------------------------------
+
+RevealOverlay::Ambient RevealOverlay::ambient() const noexcept
+{
+    return pimpl->ambient;
+}
+
+void RevealOverlay::setAmbient(Ambient value)
+{
+    pimpl->ambient=value;
+    pimpl->syncAmbient(this);
+}
+
+//--------------------------------------------------------------------------
+
+QString RevealOverlay::ambientName() const
+{
+    switch (pimpl->ambient)
+    {
+        case (Ambient::None): return QStringLiteral("none");
+        case (Ambient::Aurora): return QStringLiteral("aurora");
+    }
+    return QStringLiteral("aurora");
+}
+
+void RevealOverlay::setAmbientName(const QString& name)
+{
+    const auto n=name.trimmed().toLower();
+    if (n==QLatin1String("none"))
+    {
+        setAmbient(Ambient::None);
+    }
+    else if (n==QLatin1String("aurora"))
+    {
+        setAmbient(Ambient::Aurora);
+    }
+}
+
+//--------------------------------------------------------------------------
+
+QColor RevealOverlay::auroraLightColor() const
+{
+    return pimpl->auroraLightColor;
+}
+
+void RevealOverlay::setAuroraLightColor(const QColor& color)
+{
+    pimpl->auroraLightColor=color;
+    pimpl->syncAmbient(this);
+}
+
+//--------------------------------------------------------------------------
+
+QColor RevealOverlay::auroraDarkColor() const
+{
+    return pimpl->auroraDarkColor;
+}
+
+void RevealOverlay::setAuroraDarkColor(const QColor& color)
+{
+    pimpl->auroraDarkColor=color;
+    pimpl->syncAmbient(this);
+}
+
+//--------------------------------------------------------------------------
+
+int RevealOverlay::auroraPeriodMs() const noexcept
+{
+    return pimpl->auroraPeriodMs;
+}
+
+void RevealOverlay::setAuroraPeriodMs(int value)
+{
+    pimpl->auroraPeriodMs=std::max(500,value);
+}
+
+//--------------------------------------------------------------------------
+
+int RevealOverlay::auroraFrameMs() const noexcept
+{
+    return pimpl->auroraFrameMs;
+}
+
+void RevealOverlay::setAuroraFrameMs(int value)
+{
+    pimpl->auroraFrameMs=std::max(10,value);
+    if (pimpl->ambientTimer->isActive())
+    {
+        pimpl->ambientTimer->setInterval(pimpl->auroraFrameMs);
+    }
+}
+
+//--------------------------------------------------------------------------
+
+double RevealOverlay::auroraBlobSize() const noexcept
+{
+    return pimpl->auroraBlobSize;
+}
+
+void RevealOverlay::setAuroraBlobSize(double value)
+{
+    pimpl->auroraBlobSize=std::clamp(value,0.1,2.0);
+    pimpl->auroraDirty=true;
     update();
 }
 

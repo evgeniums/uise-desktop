@@ -86,6 +86,16 @@ class RevealOverlay_p;
  * busyDensity 0 turns the phase off. Used without a badge, the overlay is a general cover for
  * loading encrypted content.
  *
+ * Ambient (any effect): so that the closed sheet never looks frozen, it carries a slow aurora from
+ * showClosed() on: a few large soft blobs, lighter (auroraLightColor) and darker (auroraDarkColor)
+ * than the sheet, drift along Lissajous paths (auroraPeriodMs) and breathe. They fade in with the
+ * intro and keep drifting while open() waits out minClosedMs. Each frame (auroraFrameMs) the aurora
+ * is composed into a tiny image, one sample per few pixels, and drawn scaled up, so a frame is one
+ * pass over the overlay; the time comes from the clock, not from a frame count, so a dropped frame
+ * only moves the blobs a bit further. At the start of the reveal the last frame is frozen into a
+ * full-size layer that every effect then takes its sheet from, so the reveal begins with no visible
+ * switch. Ambient::None, or no valid aurora colour, keeps the plain sheet.
+ *
  * The badge is kept as a hidden child and only rendered: changes to it after setBadge() are picked
  * up at the next showClosed().
  *
@@ -150,6 +160,25 @@ class UISE_DESKTOP_EXPORT RevealOverlay : public QFrame
     //! QSS (a QSS value wins on every repolish): for a consumer that covers a whole window, see setBadgeCentered().
     Q_PROPERTY(bool badgeCentered READ isBadgeCentered WRITE setBadgeCentered)
 
+    //! QSS: qproperty-ambient: "none" | "aurora"; -- deliberately not set in the library's own QSS, for the same
+    //! reason as effect: a consumer that wants a still sheet calls setAmbient(Ambient::None).
+    Q_PROPERTY(QString ambient READ ambientName WRITE setAmbientName)
+
+    //! QSS: qproperty-auroraLightColor: #E6F0F4; -- the blobs lighter than the sheet; transparent: none.
+    Q_PROPERTY(QColor auroraLightColor READ auroraLightColor WRITE setAuroraLightColor)
+
+    //! QSS: qproperty-auroraDarkColor: #BCD4E1; -- the blobs darker than the sheet; transparent: none.
+    Q_PROPERTY(QColor auroraDarkColor READ auroraDarkColor WRITE setAuroraDarkColor)
+
+    //! QSS: qproperty-auroraPeriodMs: 7000; -- one loop of the drift of the aurora.
+    Q_PROPERTY(int auroraPeriodMs READ auroraPeriodMs WRITE setAuroraPeriodMs)
+
+    //! QSS: qproperty-auroraFrameMs: 33; -- one frame of the aurora.
+    Q_PROPERTY(int auroraFrameMs READ auroraFrameMs WRITE setAuroraFrameMs)
+
+    //! QSS: qproperty-auroraBlobSize: 0.6; -- diameter of a blob as a fraction of the larger side of the overlay.
+    Q_PROPERTY(double auroraBlobSize READ auroraBlobSize WRITE setAuroraBlobSize)
+
     public:
 
         /** @brief How the content is revealed after open(). */
@@ -161,6 +190,14 @@ class UISE_DESKTOP_EXPORT RevealOverlay : public QFrame
             Curtain     //!< the sheet splits in the middle and both halves slide away
         };
         Q_ENUM(Effect)
+
+        /** @brief What moves on the sheet while it is closed. */
+        enum class Ambient
+        {
+            None,       //!< a still sheet
+            Aurora      //!< default: large soft blobs of light and shade drift slowly across the sheet
+        };
+        Q_ENUM(Ambient)
 
         constexpr static const Effect DefaultEffect=Effect::Dissolve;
         constexpr static const int DefaultIntroDurationMs=350;
@@ -174,6 +211,10 @@ class UISE_DESKTOP_EXPORT RevealOverlay : public QFrame
         constexpr static const int DefaultBusyTickMs=40;
         constexpr static const int DefaultBusyCellLifeMs=320;
         constexpr static const double DefaultBusyCellShrink=0.85;
+        constexpr static const Ambient DefaultAmbient=Ambient::Aurora;
+        constexpr static const int DefaultAuroraPeriodMs=7000;
+        constexpr static const int DefaultAuroraFrameMs=33;
+        constexpr static const double DefaultAuroraBlobSize=0.6;
 
         explicit RevealOverlay(QWidget* host);
 
@@ -287,6 +328,27 @@ class UISE_DESKTOP_EXPORT RevealOverlay : public QFrame
 
         bool isBadgeCentered() const noexcept;
         void setBadgeCentered(bool enable);
+
+        Ambient ambient() const noexcept;
+        void setAmbient(Ambient value);
+
+        QString ambientName() const;
+        void setAmbientName(const QString& name);
+
+        QColor auroraLightColor() const;
+        void setAuroraLightColor(const QColor& color);
+
+        QColor auroraDarkColor() const;
+        void setAuroraDarkColor(const QColor& color);
+
+        int auroraPeriodMs() const noexcept;
+        void setAuroraPeriodMs(int value);
+
+        int auroraFrameMs() const noexcept;
+        void setAuroraFrameMs(int value);
+
+        double auroraBlobSize() const noexcept;
+        void setAuroraBlobSize(double value);
 
         /** @brief True while the busy phase has lit cells or is spawning them. */
         bool isBusyAnimating() const noexcept;
