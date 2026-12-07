@@ -109,6 +109,12 @@ constexpr int AuroraSample=8;
 // How far a blob of the aurora drifts from its base, as a fraction of the overlay.
 constexpr double AuroraAmplitude=0.22;
 
+// The fill of the progress bar approaches this share while the content loads; open() completes it.
+constexpr double ProgressFillMax=0.9;
+
+// One frame of the progress bar: only its rectangle repaints.
+constexpr int ProgressFrameMs=25;
+
 // not M_PI: MSVC defines it only with _USE_MATH_DEFINES
 constexpr double Pi=3.14159265358979323846;
 
@@ -314,6 +320,124 @@ class RevealOverlay_p
             self->update();
         }
 
+        // ---- progress bar, see drawProgress() ----
+
+        bool progressVisible=false;
+        int progressWidth=RevealOverlay::DefaultProgressWidth;
+        int progressHeight=RevealOverlay::DefaultProgressHeight;
+        int progressGap=RevealOverlay::DefaultProgressGap;
+        int progressFillTauMs=RevealOverlay::DefaultProgressFillTauMs;
+        int progressCompleteMs=RevealOverlay::DefaultProgressCompleteMs;
+        int progressStripeMs=RevealOverlay::DefaultProgressStripeMs;
+        QColor progressColor=QColor(0x5F,0x9A,0x9C);
+        QColor progressTrackColor=QColor(0xBF,0xD3,0xDE);
+        QColor progressStripeColor=QColor(255,255,255,70);
+
+        QTimer* progressTimer=nullptr;
+        QVariantAnimation* completeAnim=nullptr;
+        QRectF progressRect;            // overlay coordinates, see layoutProgress()
+        bool completing=false;          // the fill completes before the reveal, the state is Waiting meanwhile
+        double completeFrom=0.0;
+        double completeProgress=0.0;
+        double progressFixed=-1.0;      // >=0: the fill no longer follows the clock
+
+        // The fill on the clock of this run: fast at first, slower and slower towards ProgressFillMax.
+        double progressFillAt(qint64 elapsedMs) const
+        {
+            return ProgressFillMax*(1.0-std::exp(-static_cast<double>(elapsedMs)/std::max(1,progressFillTauMs)));
+        }
+
+        double progressFill() const
+        {
+            if (completing)
+            {
+                return completeFrom+(1.0-completeFrom)*easeOutCubic(completeProgress);
+            }
+            if (progressFixed>=0.0)
+            {
+                return progressFixed;
+            }
+            return progressFillAt(closedTimer.isValid() ? closedTimer.elapsed() : 0);
+        }
+
+        // Under the badge, or where a badge would be.
+        void layoutProgress(const QWidget* self)
+        {
+            progressRect=QRectF{};
+            if (!progressVisible)
+            {
+                return;
+            }
+            const double w=std::min<double>(progressWidth,std::max(24,self->width()-48));
+            const double h=std::max(2,progressHeight);
+            const double top=badgeRect.isEmpty() ? origin(self).y()-h*0.5 : badgeRect.bottom()+progressGap;
+            progressRect=QRectF((self->width()-w)*0.5,top,w,h);
+        }
+
+        QRect progressDirtyRect() const
+        {
+            return progressRect.adjusted(-2.0,-2.0,2.0,2.0).toAlignedRect();
+        }
+
+        // The bar: the track, the fill with round ends, diagonal stripes sliding over the fill. It fades in with the
+        // intro and goes with the badge (opacity, shift) during the reveal. No pixmaps: a few antialiased rounded
+        // rectangles, the stripes a repeating linear gradient.
+        void drawProgress(QPainter& painter, double opacity, const QPointF& shift) const
+        {
+            if (!progressVisible || progressRect.isEmpty())
+            {
+                return;
+            }
+            const double a=opacity*easeOutCubic(introProgress/0.6);
+            if (a<=0.001)
+            {
+                return;
+            }
+
+            const QRectF bar=progressRect.translated(shift);
+            const double radius=bar.height()*0.5;
+
+            painter.save();
+            painter.setOpacity(a);
+            painter.setRenderHint(QPainter::Antialiasing,true);
+            painter.setPen(Qt::NoPen);
+
+            if (isVisibleColor(progressTrackColor))
+            {
+                painter.setBrush(progressTrackColor);
+                painter.drawRoundedRect(bar,radius,radius);
+            }
+
+            QRectF fill=bar;
+            fill.setWidth(std::max(bar.height(),bar.width()*clamp01(progressFill())));
+            if (isVisibleColor(progressColor))
+            {
+                painter.setBrush(progressColor);
+                painter.drawRoundedRect(fill,radius,radius);
+            }
+
+            if (isVisibleColor(progressStripeColor))
+            {
+                // a gradient along (1,1) over half a spacing repeats every spacing horizontally
+                const double spacing=std::max(6.0,bar.height()*2.5);
+                const double t=closedTimer.isValid() ? static_cast<double>(closedTimer.elapsed()) : 0.0;
+                const double offset=std::fmod(t/std::max(1,progressStripeMs),1.0)*spacing;
+                const QPointF start(fill.left()+offset,fill.top());
+                QLinearGradient stripes(start,start+QPointF(spacing*0.5,spacing*0.5));
+                stripes.setSpread(QGradient::RepeatSpread);
+                QColor clear=progressStripeColor;
+                clear.setAlpha(0);
+                stripes.setColorAt(0.0,progressStripeColor);
+                stripes.setColorAt(0.45,progressStripeColor);
+                stripes.setColorAt(0.55,clear);
+                stripes.setColorAt(1.0,clear);
+                painter.setBrush(stripes);
+                painter.drawRoundedRect(fill,radius,radius);
+            }
+
+            painter.restore();
+        }
+
         bool busyAllowed() const noexcept
         {
             return effect==RevealOverlay::Effect::Dissolve && busyDensity>0.0;
@@ -457,7 +581,11 @@ class RevealOverlay_p
             // A steady share of the cells is lit: as many are lit per step as die per step, ramping up from none.
             const int target=static_cast<int>(std::lround(busyDensity*cells));
             const int perStep=std::max(1,(target+busyLifeTicks-1)/busyLifeTicks);
-            const QRectF calm=badgeRect.isEmpty() ? QRectF{} : badgeRect.adjusted(-cs,-cs,cs,cs);
+            QRectF calm=badgeRect.isEmpty() ? QRectF{} : badgeRect.adjusted(-cs,-cs,cs,cs);
+            if (!progressRect.isEmpty())
+            {
+                calm=calm.united(progressRect.adjusted(-cs,-cs,cs,cs));
+            }
             auto* rng=QRandomGenerator::global();
             int lit=0;
             for (int attempt=0;attempt<perStep*4 && lit<perStep && static_cast<int>(sparks.size())<target;attempt++)
@@ -790,6 +918,7 @@ class RevealOverlay_p
                 badgeDirty=false;
                 layersDirty=true;
                 layoutBadge(self);
+                layoutProgress(self);
                 renderBadge(dpr);
             }
 
@@ -972,6 +1101,7 @@ class RevealOverlay_p
 
             drawGlow(painter,easeOutCubic(introProgress/0.45));
             drawBadge(painter,1.0,QPointF{},1.0);
+            drawProgress(painter,1.0,QPointF{});
         }
 
         void paintSeal(QPainter& painter, const QRect& rect, double r) const
@@ -982,6 +1112,7 @@ class RevealOverlay_p
 
             const double lift=easeOutCubic(r/0.6);
             drawBadge(painter,1.0-lift,QPointF(0.0,-24.0*lift),1.0-0.04*lift);
+            drawProgress(painter,1.0-lift,QPointF(0.0,-24.0*lift));
         }
 
         void paintIris(QPainter& painter, const QRect& rect, const QPointF& c, double r) const
@@ -1032,6 +1163,7 @@ class RevealOverlay_p
             const double fade=1.0-easeOutCubic(r/0.25);
             drawGlow(painter,fade*easeOutCubic(introProgress/0.45));
             drawBadge(painter,fade,QPointF{},1.0);
+            drawProgress(painter,fade,QPointF{});
         }
 
         void paintDissolve(QPainter& painter, const QRect& rect, const QPointF& c, double r) const
@@ -1101,6 +1233,7 @@ class RevealOverlay_p
             const double fade=1.0-easeOutCubic(r/0.2);
             drawGlow(painter,fade*easeOutCubic(introProgress/0.45));
             drawBadge(painter,fade,QPointF{},1.0);
+            drawProgress(painter,fade,QPointF{});
         }
 
         void paintCurtain(QPainter& painter, const QRect& rect, double r) const
@@ -1146,6 +1279,7 @@ class RevealOverlay_p
 
             const double fade=1.0-easeOutCubic(r/0.25);
             drawBadge(painter,fade,QPointF{},1.0);
+            drawProgress(painter,fade,QPointF{});
         }
 
         void stopAll()
@@ -1157,6 +1291,10 @@ class RevealOverlay_p
             busyTimer->stop();
             clearSparks();
             ambientTimer->stop();
+            progressTimer->stop();
+            // first: stop() may report finished(), which must not start a reveal
+            completing=false;
+            completeAnim->stop();
         }
 };
 
@@ -1282,6 +1420,66 @@ RevealOverlay::RevealOverlay(QWidget* host)
             }
             pimpl->auroraDirty=true;
             update();
+        }
+    );
+
+    // A frame of the progress bar: its stripes and fill follow the clock, only its rectangle repaints.
+    pimpl->progressTimer=new QTimer(this);
+    pimpl->progressTimer->setTimerType(Qt::PreciseTimer);
+    connect(
+        pimpl->progressTimer,
+        &QTimer::timeout,
+        this,
+        [this]()
+        {
+            if (!pimpl->isClosed() || !pimpl->progressVisible)
+            {
+                pimpl->progressTimer->stop();
+                return;
+            }
+            if (pimpl->badgeDirty || pimpl->progressRect.isEmpty())
+            {
+                update();
+            }
+            else
+            {
+                update(pimpl->progressDirtyRect());
+            }
+        }
+    );
+
+    // The fill completes to 100% once the reveal is due, then the reveal starts (see startOpening()).
+    pimpl->completeAnim=new QVariantAnimation(this);
+    pimpl->completeAnim->setStartValue(0.0);
+    pimpl->completeAnim->setEndValue(1.0);
+    connect(
+        pimpl->completeAnim,
+        &QVariantAnimation::valueChanged,
+        this,
+        [this](const QVariant& value)
+        {
+            if (!pimpl->completing)
+            {
+                return;
+            }
+            pimpl->completeProgress=value.toDouble();
+            update(pimpl->progressDirtyRect());
+        }
+    );
+    connect(
+        pimpl->completeAnim,
+        &QVariantAnimation::finished,
+        this,
+        [this]()
+        {
+            // stop() from dismiss()/showClosed() clears completing first: only a run that is still current goes on
+            if (!pimpl->completing || pimpl->state!=RevealOverlay_p::State::Waiting)
+            {
+                return;
+            }
+            pimpl->completing=false;
+            pimpl->progressFixed=1.0;
+            startOpening();
         }
     );
 
@@ -1442,6 +1640,13 @@ void RevealOverlay::showClosed()
         pimpl->ambientTimer->start(pimpl->auroraFrameMs);
     }
 
+    pimpl->completing=false;
+    pimpl->progressFixed=-1.0;
+    if (pimpl->progressVisible)
+    {
+        pimpl->progressTimer->start(ProgressFrameMs);
+    }
+
     raise();
     show();
     update();
@@ -1472,8 +1677,27 @@ void RevealOverlay::open()
 
 void RevealOverlay::startOpening()
 {
+    // The progress bar completes first. The state is Waiting meanwhile, so open() does nothing, and the aurora and
+    // the stripes keep going.
+    if (pimpl->progressVisible && !pimpl->completing && pimpl->progressFixed<0.0)
+    {
+        const double from=pimpl->progressFill();
+        if (pimpl->progressCompleteMs>0 && from<0.999)
+        {
+            pimpl->state=RevealOverlay_p::State::Waiting;
+            pimpl->completing=true;
+            pimpl->completeFrom=from;
+            pimpl->completeProgress=0.0;
+            pimpl->completeAnim->setDuration(pimpl->progressCompleteMs);
+            pimpl->completeAnim->start();
+            return;
+        }
+        pimpl->progressFixed=1.0;
+    }
+
     // the reveal repaints every frame itself, on the last frame of the aurora frozen, see ensureCaches()
     pimpl->ambientTimer->stop();
+    pimpl->progressTimer->stop();
 
     if (pimpl->revealDurationMs<=0)
     {
@@ -1883,6 +2107,157 @@ void RevealOverlay::setAuroraBlobSize(double value)
 {
     pimpl->auroraBlobSize=std::clamp(value,0.1,2.0);
     pimpl->auroraDirty=true;
+    update();
+}
+
+//--------------------------------------------------------------------------
+
+bool RevealOverlay::isProgressVisible() const noexcept
+{
+    return pimpl->progressVisible;
+}
+
+void RevealOverlay::setProgressVisible(bool enable)
+{
+    if (pimpl->progressVisible==enable)
+    {
+        return;
+    }
+    pimpl->progressVisible=enable;
+    pimpl->badgeDirty=true;
+    if (!enable)
+    {
+        pimpl->progressTimer->stop();
+        if (pimpl->completing)
+        {
+            // nothing left to complete: go on with the reveal at once
+            pimpl->completing=false;
+            pimpl->completeAnim->stop();
+            pimpl->progressFixed=1.0;
+            startOpening();
+        }
+    }
+    else if (pimpl->isClosed())
+    {
+        pimpl->progressTimer->start(ProgressFrameMs);
+    }
+    update();
+}
+
+//--------------------------------------------------------------------------
+
+int RevealOverlay::progressWidth() const noexcept
+{
+    return pimpl->progressWidth;
+}
+
+void RevealOverlay::setProgressWidth(int value)
+{
+    pimpl->progressWidth=std::max(24,value);
+    pimpl->badgeDirty=true;
+    update();
+}
+
+//--------------------------------------------------------------------------
+
+int RevealOverlay::progressHeight() const noexcept
+{
+    return pimpl->progressHeight;
+}
+
+void RevealOverlay::setProgressHeight(int value)
+{
+    pimpl->progressHeight=std::max(2,value);
+    pimpl->badgeDirty=true;
+    update();
+}
+
+//--------------------------------------------------------------------------
+
+int RevealOverlay::progressGap() const noexcept
+{
+    return pimpl->progressGap;
+}
+
+void RevealOverlay::setProgressGap(int value)
+{
+    pimpl->progressGap=std::max(0,value);
+    pimpl->badgeDirty=true;
+    update();
+}
+
+//--------------------------------------------------------------------------
+
+int RevealOverlay::progressFillTauMs() const noexcept
+{
+    return pimpl->progressFillTauMs;
+}
+
+void RevealOverlay::setProgressFillTauMs(int value)
+{
+    pimpl->progressFillTauMs=std::max(50,value);
+}
+
+//--------------------------------------------------------------------------
+
+int RevealOverlay::progressCompleteMs() const noexcept
+{
+    return pimpl->progressCompleteMs;
+}
+
+void RevealOverlay::setProgressCompleteMs(int value)
+{
+    pimpl->progressCompleteMs=std::max(0,value);
+}
+
+//--------------------------------------------------------------------------
+
+int RevealOverlay::progressStripeMs() const noexcept
+{
+    return pimpl->progressStripeMs;
+}
+
+void RevealOverlay::setProgressStripeMs(int value)
+{
+    pimpl->progressStripeMs=std::max(50,value);
+}
+
+//--------------------------------------------------------------------------
+
+QColor RevealOverlay::progressColor() const
+{
+    return pimpl->progressColor;
+}
+
+void RevealOverlay::setProgressColor(const QColor& color)
+{
+    pimpl->progressColor=color;
+    update();
+}
+
+//--------------------------------------------------------------------------
+
+QColor RevealOverlay::progressTrackColor() const
+{
+    return pimpl->progressTrackColor;
+}
+
+void RevealOverlay::setProgressTrackColor(const QColor& color)
+{
+    pimpl->progressTrackColor=color;
+    update();
+}
+
+//--------------------------------------------------------------------------
+
+QColor RevealOverlay::progressStripeColor() const
+{
+    return pimpl->progressStripeColor;
+}
+
+void RevealOverlay::setProgressStripeColor(const QColor& color)
+{
+    pimpl->progressStripeColor=color;
     update();
 }
 

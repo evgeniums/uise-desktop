@@ -32,6 +32,17 @@
  * qproperty-ambient ("none" | "aurora", default "aurora") is deliberately NOT set here, for the same
  *   reason as effect: a consumer that wants a still sheet calls setAmbient(Ambient::None).
  *
+ * The progress bar under the badge (see revealoverlay.hpp), off unless the consumer calls
+ * setProgressVisible(true) (deliberately NOT set here, same reason as effect): a striped bar whose
+ * fill creeps towards 90% and completes before the reveal, so even a frozen frame reads as progress.
+ * Colours per theme in light/ and dark/revealoverlay.qss.
+ * qproperty-progressWidth      - width, px.
+ * qproperty-progressHeight     - height, px (round ends).
+ * qproperty-progressGap        - space between the badge and the bar, px.
+ * qproperty-progressFillTauMs  - time constant of the fill, ms: about half way after it, then slower.
+ * qproperty-progressCompleteMs - the fill completes to 100% in this long before the reveal, ms.
+ * qproperty-progressStripeMs   - the stripes slide by one stripe in this long, ms.
+ *
  * qproperty-badgeCentered is deliberately NOT set here, for the same reason as effect: a consumer
  *   that covers a whole window calls setBadgeCentered(true).
  *
@@ -58,4 +69,10 @@ qproperty-busyCellShrink: 0.85;
 qproperty-auroraPeriodMs: 7000;
 qproperty-auroraFrameMs: 33;
 qproperty-auroraBlobSize: 0.6;
+qproperty-progressWidth: 180;
+qproperty-progressHeight: 6;
+qproperty-progressGap: 18;
+qproperty-progressFillTauMs: 1200;
+qproperty-progressCompleteMs: 180;
+qproperty-progressStripeMs: 700;
 }

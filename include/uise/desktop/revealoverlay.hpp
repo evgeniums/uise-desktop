@@ -96,6 +96,12 @@ class RevealOverlay_p;
  * full-size layer that every effect then takes its sheet from, so the reveal begins with no visible
  * switch. Ambient::None, or no valid aurora colour, keeps the plain sheet.
  *
+ * Progress bar (setProgressVisible(), off by default): a thin rounded bar under the badge (or where
+ * a badge would be) with diagonal stripes sliding over its fill. The fill grows on a slowing curve
+ * (progressFillTauMs) towards 90% and, once open() is due, completes to 100% (progressCompleteMs)
+ * before the reveal starts. Even a frame frozen while the GUI thread builds the content reads as
+ * work in progress, partly done. Only the rectangle of the bar repaints between other frames.
+ *
  * The badge is kept as a hidden child and only rendered: changes to it after setBadge() are picked
  * up at the next showClosed().
  *
@@ -179,6 +185,37 @@ class UISE_DESKTOP_EXPORT RevealOverlay : public QFrame
     //! QSS: qproperty-auroraBlobSize: 0.6; -- diameter of a blob as a fraction of the larger side of the overlay.
     Q_PROPERTY(double auroraBlobSize READ auroraBlobSize WRITE setAuroraBlobSize)
 
+    //! The progress bar under the badge. Deliberately not set in the library's own QSS (a QSS value wins on every
+    //! repolish): a consumer turns it on with setProgressVisible(true).
+    Q_PROPERTY(bool progressVisible READ isProgressVisible WRITE setProgressVisible)
+
+    //! QSS: qproperty-progressWidth: 180; -- width of the bar, px (never wider than the overlay allows).
+    Q_PROPERTY(int progressWidth READ progressWidth WRITE setProgressWidth)
+
+    //! QSS: qproperty-progressHeight: 6; -- height of the bar, px; the ends are round.
+    Q_PROPERTY(int progressHeight READ progressHeight WRITE setProgressHeight)
+
+    //! QSS: qproperty-progressGap: 18; -- space between the badge and the bar, px.
+    Q_PROPERTY(int progressGap READ progressGap WRITE setProgressGap)
+
+    //! QSS: qproperty-progressFillTauMs: 1200; -- time constant of the fill: about 57% of the way to 90% after it.
+    Q_PROPERTY(int progressFillTauMs READ progressFillTauMs WRITE setProgressFillTauMs)
+
+    //! QSS: qproperty-progressCompleteMs: 180; -- the fill completes to 100% in this long before the reveal.
+    Q_PROPERTY(int progressCompleteMs READ progressCompleteMs WRITE setProgressCompleteMs)
+
+    //! QSS: qproperty-progressStripeMs: 700; -- the stripes slide by one stripe in this long.
+    Q_PROPERTY(int progressStripeMs READ progressStripeMs WRITE setProgressStripeMs)
+
+    //! QSS: qproperty-progressColor: #5F9A9C; -- the fill.
+    Q_PROPERTY(QColor progressColor READ progressColor WRITE setProgressColor)
+
+    //! QSS: qproperty-progressTrackColor: #BFD3DE; -- the empty part of the bar; transparent: none.
+    Q_PROPERTY(QColor progressTrackColor READ progressTrackColor WRITE setProgressTrackColor)
+
+    //! QSS: qproperty-progressStripeColor: rgba(255,255,255,70); -- the stripes over the fill; transparent: none.
+    Q_PROPERTY(QColor progressStripeColor READ progressStripeColor WRITE setProgressStripeColor)
+
     public:
 
         /** @brief How the content is revealed after open(). */
@@ -215,6 +252,12 @@ class UISE_DESKTOP_EXPORT RevealOverlay : public QFrame
         constexpr static const int DefaultAuroraPeriodMs=7000;
         constexpr static const int DefaultAuroraFrameMs=33;
         constexpr static const double DefaultAuroraBlobSize=0.6;
+        constexpr static const int DefaultProgressWidth=180;
+        constexpr static const int DefaultProgressHeight=6;
+        constexpr static const int DefaultProgressGap=18;
+        constexpr static const int DefaultProgressFillTauMs=1200;
+        constexpr static const int DefaultProgressCompleteMs=180;
+        constexpr static const int DefaultProgressStripeMs=700;
 
         explicit RevealOverlay(QWidget* host);
 
@@ -349,6 +392,36 @@ class UISE_DESKTOP_EXPORT RevealOverlay : public QFrame
 
         double auroraBlobSize() const noexcept;
         void setAuroraBlobSize(double value);
+
+        bool isProgressVisible() const noexcept;
+        void setProgressVisible(bool enable);
+
+        int progressWidth() const noexcept;
+        void setProgressWidth(int value);
+
+        int progressHeight() const noexcept;
+        void setProgressHeight(int value);
+
+        int progressGap() const noexcept;
+        void setProgressGap(int value);
+
+        int progressFillTauMs() const noexcept;
+        void setProgressFillTauMs(int value);
+
+        int progressCompleteMs() const noexcept;
+        void setProgressCompleteMs(int value);
+
+        int progressStripeMs() const noexcept;
+        void setProgressStripeMs(int value);
+
+        QColor progressColor() const;
+        void setProgressColor(const QColor& color);
+
+        QColor progressTrackColor() const;
+        void setProgressTrackColor(const QColor& color);
+
+        QColor progressStripeColor() const;
+        void setProgressStripeColor(const QColor& color);
 
         /** @brief True while the busy phase has lit cells or is spawning them. */
         bool isBusyAnimating() const noexcept;

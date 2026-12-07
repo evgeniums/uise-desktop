@@ -346,6 +346,14 @@ int main(int argc, char *argv[])
     auto* auroraFrameSpin=addAmbientSpin(QStringLiteral("Frame, ms:"),10,200,1,overlay->auroraFrameMs(),
         QStringLiteral("One frame of the aurora; each frame is one pass over the overlay."));
 
+    auto* progressCheck=new QCheckBox(QStringLiteral("Progress bar"));
+    progressCheck->setToolTip(QStringLiteral(
+        "A striped bar under the badge whose fill creeps towards 90% and completes before the reveal."));
+    progressCheck->setChecked(true);
+    ambientLayout->addWidget(progressCheck);
+    auto* progressTauSpin=addAmbientSpin(QStringLiteral("Fill tau, ms:"),50,10000,100,overlay->progressFillTauMs(),
+        QStringLiteral("Time constant of the fill: about half way after it, then slower and slower towards 90%."));
+
     ambientLayout->addStretch(1);
 
     auto* actionsFrame=new QFrame();
@@ -389,6 +397,8 @@ int main(int argc, char *argv[])
         overlay->setAuroraPeriodMs(auroraPeriodSpin->value());
         overlay->setAuroraBlobSize(auroraSizeSpin->value()/100.0);
         overlay->setAuroraFrameMs(auroraFrameSpin->value());
+        overlay->setProgressVisible(progressCheck->isChecked());
+        overlay->setProgressFillTauMs(progressTauSpin->value());
     };
 
     auto fillMessages=[=]()
@@ -561,6 +571,7 @@ int main(int argc, char *argv[])
 
     QObject::connect(effectCombo,&QComboBox::currentIndexChanged,overlay,[=](int){applyParams();});
     QObject::connect(ambientCombo,&QComboBox::currentIndexChanged,overlay,[=](int){applyParams();});
+    QObject::connect(progressCheck,&QCheckBox::toggled,overlay,[=](bool){applyParams();});
 
     applyParams();
     fillMessages();

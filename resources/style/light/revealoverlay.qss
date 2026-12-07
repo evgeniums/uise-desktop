@@ -10,4 +10,8 @@ qproperty-busyHoleColor: #A5C6D7;
 /* the aurora: a pale and a deeper tint of the sheet drift across it, a calm play of light and shade */
 qproperty-auroraLightColor: #E6F0F4;
 qproperty-auroraDarkColor: #BCD4E1;
+/* the progress bar: the glyph teal on a track a step below the sheet, pale stripes sliding over the fill */
+qproperty-progressColor: #5F9A9C;
+qproperty-progressTrackColor: #BCD2DE;
+qproperty-progressStripeColor: rgba(255,255,255,70);
 }
