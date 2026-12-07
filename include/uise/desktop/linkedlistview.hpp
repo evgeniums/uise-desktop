@@ -92,6 +92,31 @@ class UISE_DESKTOP_EXPORT LinkedListView : public QFrame
          */
         bool containsWidget(QObject* widget) const;
 
+        /**
+         * @brief Count the items reachable from the head of the list by following next().
+         * @param cap Stop counting at this many items.
+         * @return Number of reachable items, at most cap.
+         *
+         * O(n), unlike walking with widgetAtSeqPos(). A count below the number of widgets the
+         * owner inserted means part of the chain is orphaned: those widgets still hold their
+         * item (containsWidget() says present) but are never laid out or drawn.
+         */
+        size_t reachableCount(size_t cap) const;
+
+        /**
+         * @brief Drop a widget that clear() did not reach.
+         * @param widget Widget that was in the list before clear().
+         * @param dropWidget Handler that drops the widget, as for clear().
+         * @return True if the widget was a stray and has been dropped.
+         *
+         * clear() walks the list from its head, so the widgets of an orphaned part of the chain
+         * keep their item and stay children of this view, hidden from layout but never dropped.
+         * After clear() every widget it reached has lost its item, so one that still holds it
+         * (containsWidget()) is such a stray: its item is cleared and it is dropped. Call only right
+         * after clear(), with widgets the owner knows were in the list.
+         */
+        bool dropStrayWidget(QWidget* widget, const DropWidgetHandler& dropWidget=destroyWidget);
+
         void clear(const DropWidgetHandler& dropWidget=destroyWidget);
 
         Qt::Orientation orientation() const noexcept;

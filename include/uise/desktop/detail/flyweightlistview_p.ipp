@@ -1214,6 +1214,29 @@ void FlyweightListView_p<ItemT,OrderComparer,IdComparer>::informViewportUpdated(
 
 //--------------------------------------------------------------------------
 template <typename ItemT, typename OrderComparer, typename IdComparer>
+bool FlyweightListView_p<ItemT,OrderComparer,IdComparer>::isStructurallyConsistent() const
+{
+    // every indexed item must be reachable from the head of the linked list; one more than the
+    // index is walked so that a list longer than the index is caught too
+    const auto count=itemsCount();
+    if (m_llist->reachableCount(count+1)!=count)
+    {
+        return false;
+    }
+
+    // same as check 2 of checkInvariants(): a zero size means "not sized yet", not "undersized"
+    auto currentMain=oprop(m_llist->size(),OProp::size);
+    auto hintMain=oprop(m_llist->sizeHint(),OProp::size);
+    if (currentMain>0 && currentMain<hintMain)
+    {
+        return false;
+    }
+
+    return true;
+}
+
+//--------------------------------------------------------------------------
+template <typename ItemT, typename OrderComparer, typename IdComparer>
 void FlyweightListView_p<ItemT,OrderComparer,IdComparer>::checkInvariants(const char* op) const
 {
     if (!fwlvDebugEnabled())
@@ -1685,11 +1708,16 @@ void FlyweightListView_p<ItemT,OrderComparer,IdComparer>::clear(bool onDestroy)
 
     const auto& order=itemOrder();
 
+    // the widgets of the index, to drop any that m_llist->clear() does not reach (see below)
+    std::vector<QWidget*> indexWidgets;
+
     if (!onDestroy)
     {
+        indexWidgets.reserve(itemsCount());
         for (auto&& it : order)
         {
             auto* widget=it.widget();
+            indexWidgets.push_back(widget);
 
             if (m_removeItemCb)
             {
@@ -1708,6 +1736,24 @@ void FlyweightListView_p<ItemT,OrderComparer,IdComparer>::clear(bool onDestroy)
 
     m_llist->blockSignals(true);
     m_llist->clear(ItemT::dropWidgetHandler());
+
+    // m_llist->clear() walks the chain from its head: the widgets of an orphaned part of it are
+    // not dropped and would stay children of m_llist for good. A reload is how an owner heals such
+    // a list (see isStructurallyConsistent()), so drop them here.
+    size_t strays=0;
+    for (auto* widget : indexWidgets)
+    {
+        if (m_llist->dropStrayWidget(widget,ItemT::dropWidgetHandler()))
+        {
+            ++strays;
+        }
+    }
+    if (strays!=0 && fwlvDebugEnabled())
+    {
+        std::cerr << "CHAT-FWLV-DEBUG[clear]: dropped " << strays
+                   << " widgets unreachable from the head of the linked list" << std::endl;
+    }
+
     if (!onDestroy)
     {
         m_llist->move(0,0);

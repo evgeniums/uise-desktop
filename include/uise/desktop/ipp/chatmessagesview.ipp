@@ -1343,6 +1343,39 @@ bool ChatMessagesView<BaseMessageT,Traits>::isBeyondUnloadedTail(const SortValue
 //--------------------------------------------------------------------------
 
 template <typename BaseMessageT,typename Traits>
+bool ChatMessagesView<BaseMessageT,Traits>::isEndLoaded() const
+{
+    return m_listView->isEndLoaded();
+}
+
+//--------------------------------------------------------------------------
+
+template <typename BaseMessageT,typename Traits>
+bool ChatMessagesView<BaseMessageT,Traits>::isStructurallyConsistent() const
+{
+    return m_listView->isStructurallyConsistent();
+}
+
+//--------------------------------------------------------------------------
+
+template <typename BaseMessageT,typename Traits>
+bool ChatMessagesView<BaseMessageT,Traits>::unpinEndBelow(const SortValue& value)
+{
+    if (m_listView->lastItem()==nullptr || !m_listView->hasMaxSortValue())
+    {
+        return false;
+    }
+    if (!(m_listView->maxSortValue()<value))
+    {
+        return false;
+    }
+    m_listView->resetMaxSortValue();
+    return true;
+}
+
+//--------------------------------------------------------------------------
+
+template <typename BaseMessageT,typename Traits>
 void ChatMessagesView<BaseMessageT,Traits>::adjustCurrentMessagesList()
 {
     std::vector<Message*> messages;

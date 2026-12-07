@@ -947,6 +947,29 @@ bool LinkedListView::containsWidget(QObject *widget) const
 }
 
 //--------------------------------------------------------------------------
+size_t LinkedListView::reachableCount(size_t cap) const
+{
+    size_t count=0;
+    for (auto item=pimpl->head.lock(); item && count<cap; item=item->next())
+    {
+        ++count;
+    }
+    return count;
+}
+
+//--------------------------------------------------------------------------
+bool LinkedListView::dropStrayWidget(QWidget* widget, const DropWidgetHandler& dropWidget)
+{
+    if (widget==nullptr || !containsWidget(widget))
+    {
+        return false;
+    }
+    LinkedListViewItem::clearWidgetProperty(widget);
+    dropWidget(widget);
+    return true;
+}
+
+//--------------------------------------------------------------------------
 QWidget* LinkedListView::widgetAtSeqPos(size_t pos) const
 {
     auto item=pimpl->head.lock();

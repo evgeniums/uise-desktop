@@ -705,6 +705,27 @@ bool FlyweightListView<ItemT,OrderComparer,IdComparer>::isEndLoaded() const noex
 
 //--------------------------------------------------------------------------
 template <typename ItemT, typename OrderComparer, typename IdComparer>
+void FlyweightListView<ItemT,OrderComparer,IdComparer>::resetMaxSortValue() noexcept
+{
+    pimpl->m_maxSortValueSet=false;
+}
+
+//--------------------------------------------------------------------------
+template <typename ItemT, typename OrderComparer, typename IdComparer>
+bool FlyweightListView<ItemT,OrderComparer,IdComparer>::hasMaxSortValue() const noexcept
+{
+    return pimpl->m_maxSortValueSet;
+}
+
+//--------------------------------------------------------------------------
+template <typename ItemT, typename OrderComparer, typename IdComparer>
+bool FlyweightListView<ItemT,OrderComparer,IdComparer>::isStructurallyConsistent() const
+{
+    return pimpl->isStructurallyConsistent();
+}
+
+//--------------------------------------------------------------------------
+template <typename ItemT, typename OrderComparer, typename IdComparer>
 QScrollBar* FlyweightListView<ItemT,OrderComparer,IdComparer>::verticalScrollBar() const noexcept
 {
     return pimpl->m_vbar;
