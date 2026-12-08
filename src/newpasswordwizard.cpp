@@ -58,6 +58,10 @@ class NewPasswordWizard_p
         QTextBrowser* page0=nullptr;
         AbstractPasswordPanel* page1=nullptr;
         AbstractPasswordPanel* page2=nullptr;
+
+        // completed() is emitted once until reset(): a double click on Finish or a second Enter
+        // must not make the receiver act twice
+        bool completed=false;
 };
 
 //--------------------------------------------------------------------------
@@ -283,6 +287,11 @@ void NewPasswordWizard::complete()
     }
     else
     {
+        if (pimpl->completed)
+        {
+            return;
+        }
+        pimpl->completed=true;
         emit completed();
     }
 }
@@ -291,6 +300,7 @@ void NewPasswordWizard::complete()
 
 void NewPasswordWizard::reset()
 {
+    pimpl->completed=false;
     pimpl->page1->reset();
     pimpl->page2->reset();
 }
