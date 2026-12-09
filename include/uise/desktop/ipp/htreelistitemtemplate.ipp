@@ -30,6 +30,7 @@ You may select, at your option, one of the above-listed licenses.
 #include <QMenu>
 #include <QPointer>
 #include <QMouseEvent>
+#include <QPixmap>
 #include <QStyle>
 #include <QApplication>
 
@@ -486,9 +487,33 @@ void HTreeListItemT<BaseT>::mouseMoveEvent(QMouseEvent *event)
         return;
     }
 
+    // The picture under the cursor is the whole row, unless the row has a widget that marks itself for it with the property
+    // "uiseDragPreview" (e.g. an avatar: a whole row is too big to aim at a drop target). Looked up here, at the start of the
+    // drag, so a dynamic property is all the row needs: no header of this template changes.
+    QPixmap preview;
+    const auto marked=this->template findChildren<QWidget*>();
+    for (auto* child : marked)
+    {
+        if (child->property("uiseDragPreview").toBool())
+        {
+            // Not grab(): it paints the window background behind the widget, a square around a round avatar. Only the widget
+            // and its children, on a transparent pixmap.
+            const auto ratio=child->devicePixelRatioF();
+            preview=QPixmap(child->size()*ratio);
+            preview.setDevicePixelRatio(ratio);
+            preview.fill(Qt::transparent);
+            child->render(&preview,QPoint(),QRegion(),QWidget::DrawChildren);
+            break;
+        }
+    }
+    if (preview.isNull())
+    {
+        preview=this->grab();
+    }
+
     // The drop is reported after the drag has ended, so this row is not touched afterwards: the
     // owner may reload the list and destroy it.
-    startListReorderDrag(this,tag,QString::fromStdString(uniqueId()),this->grab());
+    startListReorderDrag(this,tag,QString::fromStdString(uniqueId()),preview);
 }
 
 //--------------------------------------------------------------------------

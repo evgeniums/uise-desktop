@@ -181,6 +181,18 @@ class UISE_DESKTOP_EXPORT Avatar : public WithPath
          */
         void refreshGeneratedBackground();
 
+        /**
+         * @brief An icon drawn on the generated background in place of the initials, e.g. for an object that is not a
+         *  person (a notes chat) and has no image of its own. Null, the default, draws the initials. The base pixmap, when
+         *  set, still wins.
+         */
+        void setPlaceholderSvgIcon(std::shared_ptr<SvgIcon> icon);
+
+        std::shared_ptr<SvgIcon> placeholderSvgIcon() const
+        {
+            return m_placeholderSvgIcon;
+        }
+
         const std::set<QSize,compareQSize> watchPixmapSizes() const
         {
             return m_watchSizes;
@@ -232,6 +244,8 @@ class UISE_DESKTOP_EXPORT Avatar : public WithPath
 
         std::map<QSize,QPixmap,compareQSize> m_pixmaps;
         std::set<QSize,compareQSize> m_watchSizes;
+
+        std::shared_ptr<SvgIcon> m_placeholderSvgIcon;
 };
 
 class UISE_DESKTOP_EXPORT AvatarSource : public RoundedImageSource
@@ -399,6 +413,9 @@ class UISE_DESKTOP_EXPORT AvatarWidget : public RoundedImage
         constexpr static const double DefaultFontSizeRation=0.37;
         constexpr static const double CornerImageSizeRatio=0.27;
         constexpr static const double NonameImageSizeRatio=0.7;
+        //! Of the avatar's size: a tabler outline icon draws inside about 2/3 of its box, so 0.7 makes the drawing about
+        //! 0.45 of the diameter, close to the initials, and keeps its corners well inside the circle.
+        constexpr static const double PlaceholderImageSizeRatio=0.7;
         constexpr static QRgb DefaultCornerCircleColor=0x0038b000;
         constexpr static QRgb DefaultFontColor=0x00FFFFFF;
 
@@ -599,6 +616,18 @@ class UISE_DESKTOP_EXPORT AvatarWidget : public RoundedImage
             update();
         }
 
+        //! Same as Avatar::setPlaceholderSvgIcon(): drawn instead of the initials when the widget has no pixmap.
+        void setPlaceholderSvgIcon(std::shared_ptr<SvgIcon> icon)
+        {
+            m_placeholderSvgIcon=std::move(icon);
+            update();
+        }
+
+        std::shared_ptr<SvgIcon> placeholderSvgIcon() const
+        {
+            return m_placeholderSvgIcon;
+        }
+
     signals:
 
         void clicked();
@@ -642,6 +671,8 @@ class UISE_DESKTOP_EXPORT AvatarWidget : public RoundedImage
         bool m_clickable=false;
 
         Qt::Corner m_cornerImagePosition=Qt::BottomRightCorner;
+
+        std::shared_ptr<SvgIcon> m_placeholderSvgIcon;
 };
 
 }

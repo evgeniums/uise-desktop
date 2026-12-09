@@ -1,0 +1,9 @@
+uise--RevealBadge {
+background-color: #2d323b;
+border-color: #2B5F5C;
+qproperty-stitchColor: transparent;
+}
+
+uise--RevealBadge #checkText {
+color: #E3E8F2;
+}

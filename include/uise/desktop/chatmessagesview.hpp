@@ -607,6 +607,24 @@ class ChatMessagesView : public AbstractChatMessagesView
         //! `value` must be in the same key as the view items' own sortValue(). False for an empty list.
         bool isBeyondUnloadedTail(const SortValue& value) const;
 
+        //! True when the window reaches the true end of the chat: see FlyweightListView::isEndLoaded().
+        bool isEndLoaded() const;
+
+        //! True unless some loaded messages are not drawn: see FlyweightListView::isStructurallyConsistent().
+        //! An owner about to scroll locally to a message it already holds should reload instead when
+        //! this is false.
+        bool isStructurallyConsistent() const;
+
+        //! Reopen the end of the window when its max marker is pinned below `value`, the sort value of
+        //! a message the owner knows exists (e.g. a live message that a load replaced with an older
+        //! snapshot). This covers a window that already reaches the pinned end and one that has yet
+        //! to reach it through further inserts: either way the marker would stop the prefetch
+        //! before `value`. Afterwards the prefetch and jumpToEdge(END) fetch after the last message
+        //! instead of treating the window as complete. `value` must be in the same key as the view
+        //! items' own sortValue(). Returns true if it reopened the end; false for an empty list, a
+        //! marker that is not set, or a marker not below `value`.
+        bool unpinEndBelow(const SortValue& value);
+
         Message* message(const Id& id) const;
 
         std::vector<Data> selectedMessages() const;

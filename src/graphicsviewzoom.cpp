@@ -279,7 +279,14 @@ void GraphicsViewZoom::fitToItem()
     bool larger=natural.width()>viewportRect.width() || natural.height()>viewportRect.height();
     if (larger)
     {
-        m_view->fitInView(m_fitItem,Qt::KeepAspectRatio);
+        // The item's sceneBoundingRect(), the same rect baselineScale() and `natural` above
+        // measure -- NOT fitInView(QGraphicsItem*), which fits the item's shape(). For a
+        // QGraphicsPixmapItem that is MaskShape by default: only the opaque pixels of a pixmap
+        // with alpha. A screenshot with a transparent shadow border was then fitted by its opaque
+        // part (spilling past the viewport), and that part differs between a blocky upscaled
+        // placeholder and the real image, so the image visibly changed size when one replaced
+        // the other.
+        m_view->fitInView(m_fitItem->sceneBoundingRect(),Qt::KeepAspectRatio);
     }
     // else: already normalized to unit magnitude above, rotation/flip preserved -- nothing more.
 }

@@ -830,6 +830,16 @@ void DropdownMenu::fillContent()
         }
         else if (item.isCheckable)
         {
+            // The slot of the checkmark is kept while the row is unchecked: the menu is measured once, when it is filled, and
+            // a checkmark that appears later (the row is toggled while the menu is open) would otherwise squeeze the text of
+            // the row. The image has a fixed size (dropdownmenu.qss), so the hidden slot measures as the shown one.
+            auto* checkSlot=btn->findChild<QWidget*>(QStringLiteral("trailingIcon"),Qt::FindDirectChildrenOnly);
+            if (checkSlot!=nullptr)
+            {
+                auto policy=checkSlot->sizePolicy();
+                policy.setRetainSizeWhenHidden(true);
+                checkSlot->setSizePolicy(policy);
+            }
             btn->setChecked(item.isChecked);
             btn->setTrailingSvgIcon(item.isChecked ? pimpl->checkIcon : nullptr);
 

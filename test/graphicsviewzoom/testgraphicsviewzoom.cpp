@@ -26,6 +26,10 @@ You may select, at your option, one of the above-listed licenses.
 #include <QGraphicsView>
 #include <QGraphicsScene>
 #include <QGraphicsRectItem>
+#include <QGraphicsPixmapItem>
+#include <QImage>
+#include <QPainter>
+#include <QPixmap>
 #include <QScrollBar>
 #include <QMouseEvent>
 #include <QApplication>
@@ -303,6 +307,59 @@ BOOST_AUTO_TEST_CASE(TestResetAndFit)
     };
 
     std::vector<std::function<void (ViewContainerPtr container)>> steps={init,checkResetAndFit};
+    ViewContainer::runTestCase(steps);
+}
+
+BOOST_AUTO_TEST_CASE(TestFitUsesBoundingRectNotMask)
+{
+    // A pixmap item's default shape is MaskShape: only its opaque pixels. fitToItem() must fit
+    // the whole pixmap (its sceneBoundingRect(), as baselineScale() measures), not that opaque
+    // part -- otherwise an image with a transparent border (a window screenshot with its
+    // shadow) spills past the viewport, and two versions of the same image whose opaque parts
+    // differ slightly (a blocky upscaled placeholder vs. the real image) fit at different sizes.
+    auto init=[](ViewContainerPtr container){
+        auto view=new QGraphicsView();
+        auto scene=new QGraphicsScene(view);
+        view->setScene(scene);
+        view->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        view->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+
+        // Larger than the test window, so fitToItem() takes the fitInView() branch.
+        QImage img(2000,1500,QImage::Format_ARGB32_Premultiplied);
+        img.fill(Qt::transparent);
+        {
+            QPainter painter(&img);
+            painter.fillRect(200,200,1600,1100,Qt::darkGray);
+        }
+        auto* item=scene->addPixmap(QPixmap::fromImage(img));
+        UISE_TEST_CHECK(item->shapeMode()==QGraphicsPixmapItem::MaskShape);
+        ViewContainer::beginTestCase(container,view,"Test GraphicsViewZoom fit uses bounding rect");
+    };
+
+    auto checkFit=[](ViewContainerPtr container){
+        auto view=container->testWidget;
+        auto items=view->scene()->items();
+        UISE_TEST_REQUIRE(!items.isEmpty());
+
+        GraphicsViewZoom zoom(view);
+        zoom.setFitItem(items.first());
+        zoom.fitToItem();
+
+        auto viewport=view->viewport()->rect();
+        auto shown=view->transform().mapRect(items.first()->sceneBoundingRect());
+        UISE_TEST_CHECK(shown.width()<=viewport.width()+0.5);
+        UISE_TEST_CHECK(shown.height()<=viewport.height()+0.5);
+
+        // Fills the viewport along its limiting dimension (QGraphicsView::fitInView() keeps a
+        // 2px margin on each side).
+        auto fillsWidth=shown.width()>=viewport.width()-5;
+        auto fillsHeight=shown.height()>=viewport.height()-5;
+        UISE_TEST_CHECK(fillsWidth || fillsHeight);
+
+        UISE_TEST_CHECK(!zoom.isZoomed());
+    };
+
+    std::vector<std::function<void (ViewContainerPtr container)>> steps={init,checkFit};
     ViewContainer::runTestCase(steps);
 }
 

@@ -133,6 +133,8 @@
         <file>tabler-icons/outline/eye-off.svg</file>
         <file>tabler-icons/outline/text-spellcheck.svg</file>
         <file>tabler-icons/outline/vocabulary.svg</file>
+        <file>tabler-icons/outline/plug-connected.svg</file>
+        <file>tabler-icons/outline/plug-connected-x.svg</file>
         <file>tabler-icons/outline/world.svg</file>
         <file>tabler-icons/outline/language.svg</file>
         <file>tabler-icons/outline/bell.svg</file>
@@ -147,6 +149,9 @@
         <file>tabler-icons/outline/picture-in-picture-off.svg</file>
         <file>tabler-icons/outline/picture-in-picture.svg</file>
         <file>tabler-icons/outline/folder.svg</file>
+        <file>tabler-icons/outline/folder-plus.svg</file>
+        <file>tabler-icons/outline/folder-minus.svg</file>
+        <file>tabler-icons/outline/playlist-add.svg</file>
         <file>tabler-icons/outline/palette.svg</file>
         <file>tabler-icons/outline/list-details.svg</file>
         <file>tabler-icons/outline/message-forward.svg</file>
@@ -246,5 +251,6 @@
         <file>tabler-icons/outline/archive.svg</file>
         <file>tabler-icons/outline/archive-off.svg</file>
         <file>tabler-icons/outline/pinned-off.svg</file>
+        <file>tabler-icons/outline/notebook.svg</file>
     </qresource>
 </RCC>

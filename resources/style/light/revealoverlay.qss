@@ -1,0 +1,17 @@
+/* Light: the sheet is a lighter tint of the chat background (#A5C6D7, light/chat.qss), so the
+   reveal is a calm step into the chat instead of a white flash; a pale glow behind the badge and
+   slate-teal glyphs for the "dissolve" effect, readable on the sheet. */
+uise--RevealOverlay {
+qproperty-sheetColor: #D2E2EB;
+qproperty-glowColor: #E4F0F3;
+qproperty-glyphColor: #5F9A9C;
+/* the holes of the busy phase: the chat background itself (light/chat.qss), the colour the reveal opens onto */
+qproperty-busyHoleColor: #A5C6D7;
+/* the aurora: a pale and a deeper tint of the sheet drift across it, a calm play of light and shade */
+qproperty-auroraLightColor: #E6F0F4;
+qproperty-auroraDarkColor: #BCD4E1;
+/* the progress bar: the glyph teal on a track a step below the sheet, pale stripes sliding over the fill */
+qproperty-progressColor: #5F9A9C;
+qproperty-progressTrackColor: #BCD2DE;
+qproperty-progressStripeColor: rgba(255,255,255,70);
+}

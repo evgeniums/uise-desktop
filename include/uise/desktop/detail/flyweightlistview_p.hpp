@@ -292,6 +292,18 @@ class FlyweightListView_p : public OrientationInvariant
          */
         void checkInvariants(const char* op) const;
 
+        /**
+         * @brief Cheap, always-available structural check of the list.
+         * @return False if part of the linked list is unreachable from its head (an orphaned
+         *         chain: the items are indexed but never laid out or drawn), or m_llist is smaller
+         *         on the main axis than its own sizeHint() (trailing items clipped past its edge).
+         *
+         * Checks 2 and 3 of checkInvariants() in an O(n) form with no output and no env gate, for
+         * an owner that must decide whether the view can be trusted as it is, e.g. before
+         * scrolling locally to an item it already holds instead of reloading.
+         */
+        bool isStructurallyConsistent() const;
+
         void scroll(int delta);
 
         void wheelEvent(QWheelEvent *event);

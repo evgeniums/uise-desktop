@@ -1,0 +1,17 @@
+/* Dark: a neutral grey sheet a step below the chat background (#28282a, dark/chat.qss), matching
+   the neutral greys of the dark theme; a dim teal glow behind the badge (same accent as the badge
+   border) and teal glyphs for the "dissolve" effect. */
+uise--RevealOverlay {
+qproperty-sheetColor: #222224;
+qproperty-glowColor: #26363A;
+qproperty-glyphColor: #337A73;
+/* the holes of the busy phase: a step above the chat background (#28282a, dark/chat.qss), the colour the reveal opens onto */
+qproperty-busyHoleColor: #2B2B2E;
+/* the aurora: a faint teal-grey and a deeper grey drift across the sheet, a calm play of light and shade */
+qproperty-auroraLightColor: #2E3A3D;
+qproperty-auroraDarkColor: #18181A;
+/* the progress bar: the glyph teal on a track a step above the sheet, faint stripes sliding over the fill */
+qproperty-progressColor: #337A73;
+qproperty-progressTrackColor: #303033;
+qproperty-progressStripeColor: rgba(255,255,255,40);
+}

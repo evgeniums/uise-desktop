@@ -6931,7 +6931,8 @@ void unwrapRendererLinks(QTextDocument* document, bool forHtml)
             else if (!unwrap && !forHtml)
             {
                 const auto ellipsis=text.indexOf(QChar(0x2026));
-                if (text==href || href.endsWith(QStringLiteral("://")+text))
+                if (text==href || href.endsWith(QStringLiteral("://")+text)
+                    || href.compare(QStringLiteral("mailto:")+text,Qt::CaseInsensitive)==0)
                 {
                     unwrap=true;
                 }
@@ -10639,7 +10640,16 @@ void MessageEditor::onContextMenuItemTriggered(int id)
 
         case (MessageEditorMenuAction::Link):
         {
-            onLinkButtonRequested();
+            // Deferred until the menu has finished closing: DropdownMenu emits itemTriggered()
+            // first and closes its frame afterwards, and that close hands focus back to the
+            // editor -- which would steal it from the URL input the host's dialog focuses when
+            // it is shown. The toolbar button has no such menu, so it calls this directly.
+            QTimer::singleShot(0,this,
+                [this]()
+                {
+                    onLinkButtonRequested();
+                }
+            );
             break;
         }
 

@@ -709,6 +709,35 @@ class FlyweightListView : public QFrame
         bool isEndLoaded() const noexcept;
 
         /**
+         * @brief Forget the max sorting value, so that the end of the loaded window is open again.
+         *
+         * After this isEndLoaded() is false, the scroll-driven prefetch may fetch after the last
+         * item, and jumpToEdge(END) asks the owner for items instead of scrolling locally. For an
+         * owner that pinned the max too early, e.g. from a load snapshot taken before newer items
+         * arrived.
+         *
+         * See also setMaxSortValue().
+         */
+        void resetMaxSortValue() noexcept;
+
+        /**
+         * @brief Check if the max sorting value is set.
+         * @return True after setMaxSortValue() (or an insert that raised it), false after clear()
+         *  or resetMaxSortValue(). While it is false, maxSortValue() returns a stale value.
+         */
+        bool hasMaxSortValue() const noexcept;
+
+        /**
+         * @brief Check the structure of the list.
+         * @return False if some items are indexed but not drawn: part of the linked list is
+         *  unreachable from its head, or the list widget is smaller than its own size hint.
+         *
+         * O(n) in the number of loaded items, no output. A view that fails this should be
+         * reloaded rather than scrolled locally.
+         */
+        bool isStructurallyConsistent() const;
+
+        /**
          * @brief Get vertical scrollbar.
          * @return Query result.
          */

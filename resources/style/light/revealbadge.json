@@ -1,0 +1,14 @@
+{
+    "theme" : "light",
+    "contexts" : [
+        {
+            "name" : "RevealBadge",
+            "modes" : {
+                "normal" : {
+                    "off" : { "currentColor" : "#12897F" },
+                    "on" :  { "currentColor" : "#12897F" }
+                }
+            }
+        }
+    ]
+}

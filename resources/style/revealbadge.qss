@@ -1,0 +1,52 @@
+/*
+ * RevealBadge geometry. Colours live in light/revealbadge.qss and dark/revealbadge.qss.
+ *
+ * qproperty-stitchInset  - distance between the border and the dashed stitch line, px.
+ * qproperty-stitchRadius - corner radius of the stitch line, px.
+ *
+ * RoundedImage has no intrinsic size for an SVG icon -- it derives one from its own widget size,
+ * so the sizes of both icons are declared here, same as filedropoverlay.qss does.
+ *
+ * Keep the icons square and give them NO margin: a QSS margin is part of the widget's own rect,
+ * and RoundedImage stretches the SVG over that whole rect, so a margin-right on an icon squashes
+ * it vertically. The gaps between an icon and its text are the left padding of the text side.
+ *
+ * Solid border, no stitch by default: the dashed "sewn-on" stitch reads as a clothes label. It
+ * stays available, a theme switches it on with a visible qproperty-stitchColor.
+ */
+
+uise--RevealBadge {
+padding: 12px 18px;
+border: 1px solid transparent;
+border-radius: 10px;
+qproperty-stitchInset: 4;
+qproperty-stitchRadius: 7;
+}
+
+uise--RevealBadge #badgeIcon {
+min-width: 30px;
+max-width: 30px;
+min-height: 30px;
+max-height: 30px;
+}
+
+uise--RevealBadge #badgeRows {
+padding-left: 14px;
+}
+
+uise--RevealBadge #checkRow {
+margin-top: 2px;
+margin-bottom: 2px;
+}
+
+uise--RevealBadge #checkIcon {
+min-width: 14px;
+max-width: 14px;
+min-height: 14px;
+max-height: 14px;
+}
+
+uise--RevealBadge #checkText {
+padding-left: 8px;
+font-size: 13px;
+}

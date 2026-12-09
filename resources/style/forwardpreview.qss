@@ -82,6 +82,20 @@ uise--ChatMessageForwardHeader #forwardAuthor QLabel:hover {
 text-decoration: underline;
 }
 
+/* The origin line under the title (setOriginText()): where the message came from. A vertical margin only --
+   bubbleWidthHint() counts no horizontal one. Hover decoration only when the host made it clickable. */
+uise--ChatMessageForwardHeader #forwardOrigin {
+margin-top: 2px;
+}
+
+uise--ChatMessageForwardHeader #forwardOrigin QLabel {
+font-size: 12px;
+}
+
+uise--ChatMessageForwardHeader #forwardOrigin[clickable="true"] QLabel:hover {
+text-decoration: underline;
+}
+
 /* ---- bubble section: sender's own comments on a forwarded message ---- */
 
 uise--AbstractChatMessageComment {

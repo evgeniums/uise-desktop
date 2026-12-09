@@ -1,0 +1,79 @@
+/*
+ * RevealOverlay geometry and timing. Colours live in light/revealoverlay.qss and
+ * dark/revealoverlay.qss; everything here is theme-independent.
+ *
+ * qproperty-introDurationMs  - the intro of the badge after showClosed(), ms.
+ * qproperty-minClosedMs      - the overlay stays closed at least this long, ms, even when the
+ *   content is ready at once: the intro (350 ms) and then a pause to read the badge, so the reveal
+ *   never cuts the intro short and a fast load does not just flash the badge.
+ * qproperty-revealDurationMs - the reveal after open(), ms.
+ * qproperty-badgeTopRatio    - top of the badge, as a fraction of the overlay height.
+ * qproperty-badgeMinTop      - the badge is never closer than this to the top border, px.
+ * qproperty-dissolveCellSize - edge of one cell of the "dissolve" effect, px.
+ *
+ * The busy phase of "dissolve" (see revealoverlay.hpp): while the content is still not ready after
+ * the intro, random cells shrink towards a hole with a glyph flashing over them and close again.
+ * qproperty-busyDensity      - share of the cells lit at a time, 0 turns the busy phase off.
+ * qproperty-busyDelayMs      - it starts this long after the end of the intro, ms: a fast load
+ *   never sees it.
+ * qproperty-busyTickMs       - one step, ms (25 steps a second; few lit cells repaint alone).
+ * qproperty-busyCellLifeMs   - how long one cell stays lit, ms.
+ * qproperty-busyCellShrink   - how far a lit cell shrinks at its peak (0..1 of its edge); 0 keeps
+ *   the sheet whole (a tint and a glyph only). The hole shows busyHoleColor, set per theme in
+ *   light/ and dark/revealoverlay.qss (transparent: the host shows through).
+ *
+ * The ambient of the closed sheet, any effect (see revealoverlay.hpp): large soft blobs, lighter and
+ * darker than the sheet (auroraLightColor / auroraDarkColor, set per theme in light/ and
+ * dark/revealoverlay.qss; transparent: none), drift slowly from showClosed() until the reveal, so
+ * the sheet never looks frozen while it waits.
+ * qproperty-auroraPeriodMs   - one loop of the drift, ms.
+ * qproperty-auroraFrameMs    - one frame, ms (about 30 a second; each is one pass over the overlay).
+ * qproperty-auroraBlobSize   - diameter of a blob, as a fraction of the larger side of the overlay.
+ * qproperty-ambient ("none" | "aurora", default "aurora") is deliberately NOT set here, for the same
+ *   reason as effect: a consumer that wants a still sheet calls setAmbient(Ambient::None).
+ *
+ * The progress bar under the badge (see revealoverlay.hpp), off unless the consumer calls
+ * setProgressVisible(true) (deliberately NOT set here, same reason as effect): a striped bar whose
+ * fill creeps towards 90% and completes from open() on, during the rest of the hold, so even a frozen frame reads as progress.
+ * Colours per theme in light/ and dark/revealoverlay.qss.
+ * qproperty-progressWidth      - width, px.
+ * qproperty-progressHeight     - height, px (round ends).
+ * qproperty-progressGap        - space between the badge and the bar, px.
+ * qproperty-progressFillTauMs  - time constant of the fill, ms: about half way after it, then slower.
+ * qproperty-progressCompleteMs - from open() on the fill completes to 100% in this long, ms, while
+ *   the rest of minClosedMs runs out (only what is left of it after the hold delays the reveal).
+ * qproperty-progressStripeMs   - the stripes slide by one stripe in this long, ms.
+ *
+ * qproperty-badgeCentered is deliberately NOT set here, for the same reason as effect: a consumer
+ *   that covers a whole window calls setBadgeCentered(true).
+ *
+ * qproperty-effect is deliberately NOT set here ("seal" | "iris" | "dissolve" | "curtain",
+ *   default "dissolve"): a qproperty-* value from QSS wins on every repolish, e.g. a theme reload, so
+ *   it would silently override an effect the consumer or a demo chose with setEffect(). A consumer
+ *   that wants another effect for the whole application calls setEffect()/setEffectName() once.
+ */
+
+uise--RevealOverlay {
+background: transparent;
+border: none;
+qproperty-introDurationMs: 350;
+qproperty-minClosedMs: 800;
+qproperty-revealDurationMs: 450;
+qproperty-badgeTopRatio: 0.15;
+qproperty-badgeMinTop: 24;
+qproperty-dissolveCellSize: 22;
+qproperty-busyDensity: 0.12;
+qproperty-busyDelayMs: 150;
+qproperty-busyTickMs: 40;
+qproperty-busyCellLifeMs: 320;
+qproperty-busyCellShrink: 0.85;
+qproperty-auroraPeriodMs: 7000;
+qproperty-auroraFrameMs: 33;
+qproperty-auroraBlobSize: 0.6;
+qproperty-progressWidth: 180;
+qproperty-progressHeight: 6;
+qproperty-progressGap: 18;
+qproperty-progressFillTauMs: 1200;
+qproperty-progressCompleteMs: 180;
+qproperty-progressStripeMs: 700;
+}

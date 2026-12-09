@@ -604,7 +604,11 @@ void SimpleImageEditor::doLoadImage()
 
     if (px.width()>viewRect.width() || px.height() > viewRect.height())
     {
-        m_widget->pimpl->view->fitInView(m_widget->pimpl->imageItem, Qt::KeepAspectRatio);
+        // sceneBoundingRect(), not fitInView(imageItem): the latter fits the item's shape(), which
+        // for a QGraphicsPixmapItem is MaskShape by default -- only the opaque pixels -- so an
+        // image with a transparent border was fitted by its opaque part and spilled past the
+        // viewport. Same fix as GraphicsViewZoom::fitToItem().
+        m_widget->pimpl->view->fitInView(m_widget->pimpl->imageItem->sceneBoundingRect(), Qt::KeepAspectRatio);
     }
 
     m_widget->pimpl->itemGroup->addToGroup(m_widget->pimpl->imageItem);

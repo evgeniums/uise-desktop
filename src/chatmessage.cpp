@@ -1398,6 +1398,14 @@ void ChatMessageContent::positionBottom()
     // so the row stays right-aligned as in any other bubble.
     const bool mirrored=isBubbleTransparent() && isRightAligned() && isBottomInline();
 
+    // A LEFT-aligned transparent bubble in ROW mode (a received caption-less image, or an emoji
+    // line too wide to take the row beside it): the sender avatar sits to the left of this bubble
+    // and the content is left-aligned against it (sectionAlignment()), so a right-aligned chip
+    // would leave a blank, background-less gap between the avatar and the chip. The row goes hard
+    // against the bubble's left edge instead. Inline mode is deliberately excluded: there the
+    // row sits right after the last line of content (see below), not under it.
+    const bool leftRow=isBubbleTransparent() && !isRightAligned() && !isBottomInline();
+
     // Otherwise right-aligned against the bubble in BOTH modes -- in row mode that reproduces
     // exactly what the old full-width row looked like (its own internal leading stretch pushed
     // the time to the bubble's right edge), and in inline mode it gives the common "long
@@ -1407,7 +1415,9 @@ void ChatMessageContent::positionBottom()
     // own: cr.x() is both the position evaluateInlineBottom() sized the bubble for (it reserved
     // row + gap + line, with the content right-aligned into the remainder) and the leftmost
     // position that is not clipped by this bubble, so there is nothing a clamp could improve.
-    int x=mirrored ? cr.x() : cr.right()+1-sz.width();
+    // The same holds for leftRow: the bubble is at least placedSize().width() wide (see
+    // ChatMessageBottom::bubbleWidthHint()), so cr.x() never clips the row.
+    int x=(mirrored || leftRow) ? cr.x() : cr.right()+1-sz.width();
     if (isBottomInline() && !mirrored)
     {
         auto line=inlineLineRect();
@@ -1568,7 +1578,7 @@ void ChatMessageContent::setRight(bool enable)
     // A transparent bubble aligns its content on this flag (see sectionAlignment()) and mirrors an
     // inline bottom row (see positionBottom()). No-ops for an ordinary opaque bubble
     // (sectionAlignment() is Qt::AlignLeft either way, and positionBottom() right-aligns the row
-    // either way), so this costs nothing on the overwhelmingly common path.
+    // either way for an opaque bubble), so this costs nothing on the overwhelmingly common path.
     applySectionAlignment();
     positionBottom();
 }

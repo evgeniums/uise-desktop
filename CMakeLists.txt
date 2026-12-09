@@ -228,6 +228,8 @@ SET (HEADERS
     include/uise/desktop/fileuploadwidget.hpp
     include/uise/desktop/fileuploaddialog.hpp
     include/uise/desktop/filedropoverlay.hpp
+    include/uise/desktop/revealbadge.hpp
+    include/uise/desktop/revealoverlay.hpp
 
     include/uise/desktop/abstractimageviewer.hpp
     include/uise/desktop/imageviewer.hpp
@@ -478,6 +480,8 @@ SET (SOURCES
     src/fileuploadwidget.cpp
     src/fileuploaddialog.cpp
     src/filedropoverlay.cpp
+    src/revealbadge.cpp
+    src/revealoverlay.cpp
 
     src/abstractimageviewer.cpp
     src/imageviewer.cpp
