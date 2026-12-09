@@ -149,6 +149,9 @@
         <file>tabler-icons/outline/picture-in-picture-off.svg</file>
         <file>tabler-icons/outline/picture-in-picture.svg</file>
         <file>tabler-icons/outline/folder.svg</file>
+        <file>tabler-icons/outline/folder-plus.svg</file>
+        <file>tabler-icons/outline/folder-minus.svg</file>
+        <file>tabler-icons/outline/playlist-add.svg</file>
         <file>tabler-icons/outline/palette.svg</file>
         <file>tabler-icons/outline/list-details.svg</file>
         <file>tabler-icons/outline/message-forward.svg</file>
