@@ -414,6 +414,16 @@ void DropdownMenu::setItemIcon(int id, std::shared_ptr<SvgIcon> icon)
     if (auto* row=pimpl->ownRow(id))
     {
         row->setSvgIcon(icon);
+        if (icon && row->property("noIcon").toBool())
+        {
+            // the menu had no icons, this row now has one: its own slot comes back (the other rows keep their text at the edge)
+            if (auto* slot=row->findChild<QWidget*>(QStringLiteral("icon"),Qt::FindDirectChildrenOnly))
+            {
+                slot->setVisible(true);
+            }
+            row->setProperty("noIcon",false);
+            Style::updateWidgetStyle(row);
+        }
     }
 
     for (auto& kv : pimpl->submenus)
@@ -721,6 +731,19 @@ void DropdownMenu::fillContent()
     bool sawSection=false;
     bool firstRow=true;
 
+    // A menu where no row has an icon does not keep the empty icon slot (and the gap after it) in front of the text: the
+    // text starts at the left edge of the row. Decided for the whole menu, so that rows with and without an icon never
+    // mix their text edges.
+    bool anyIcon=false;
+    for (const auto& item : pimpl->items)
+    {
+        if (item.isVisible && !item.isSeparator && item.icon)
+        {
+            anyIcon=true;
+            break;
+        }
+    }
+
     for (auto& item : pimpl->items)
     {
         if (!item.isVisible)
@@ -750,6 +773,16 @@ void DropdownMenu::fillContent()
             btn->setObjectName(item.name);
         }
         btn->setEnabled(item.isEnabled);
+
+        if (!anyIcon)
+        {
+            // dropdownmenu.qss takes the gap before the text off with the property
+            btn->setProperty("noIcon",true);
+            if (auto* slot=btn->findChild<QWidget*>(QStringLiteral("icon"),Qt::FindDirectChildrenOnly))
+            {
+                slot->setVisible(false);
+            }
+        }
 
         // see MenuItem::isInert: no hover, ripple, cursor or click -- the events fall through to the frame
         if (item.isInert)

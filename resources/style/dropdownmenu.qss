@@ -56,6 +56,11 @@ uise--DropdownMenu uise--IconTextButton #text {
 margin-left:8px;
 }
 
+/* a menu with no icon in any row (DropdownMenu::fillContent() hides the icon slot): the text starts at the row's edge */
+uise--DropdownMenu uise--IconTextButton[noIcon="true"] #text {
+margin-left:0px;
+}
+
 /* padding and border are declared explicitly and unconditionally (identical whether
    hovered/checked or not) so that adding a hover/checked background-color below never
    changes a row's effective box model -- only its color -- and never shifts its siblings */
