@@ -474,6 +474,14 @@ QFrame* FileDropOverlay::panelFrame(Panel panel) const
         case (Panel::Documents): return pimpl->documentsPanel;
         case (Panel::Images): return pimpl->imagesPanel;
         case (Panel::Photos): return pimpl->photosPanel;
+
+        // The frames that updateFolderPanels() fills for a folder payload: "files" is the first
+        // frame of the pair, "archive" is the second one, or the only one in ArchiveOnly mode.
+        case (Panel::FolderFiles):
+            return pimpl->imagesMode==ImagesMode::FullAndNormal ? pimpl->imagesPanel : pimpl->documentsPanel;
+        case (Panel::FolderArchive):
+            return pimpl->folderMode==FolderMode::ArchiveOnly ? pimpl->documentsPanel : pimpl->photosPanel;
+
         case (Panel::None): break;
     }
     return nullptr;
