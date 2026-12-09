@@ -66,6 +66,14 @@
             }
         },
         {
+            "name" : "ChatMessageBottomSent",
+            "modes" : {
+                "normal" : {
+                    "off" : { "currentColor" : "#777777" }
+                }
+            }
+        },
+        {
             "name" : "ChatMessageCall",
             "modes" : {
                 "normal" : {

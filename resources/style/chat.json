@@ -41,6 +41,12 @@
             }
         },
         {
+            "name" : "ChatMessageBottomSent",
+            "aliases" : {
+                "bookmark" : "${uise-svg-icons-1}/bookmark"
+            }
+        },
+        {
             "name" : "ChatMessageCall",
             "aliases" : {
                 "call" : "${uise-svg-icons-1}/phone",

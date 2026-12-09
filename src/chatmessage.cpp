@@ -2885,6 +2885,10 @@ class ChatMessageBottom_p
         IconTextButton* seen;
         WithRoundedImage* bookmark;
         QLabel* edited;
+
+        // Which icon context tints the bookmark mark: the sent bubble is bluish in the dark theme, so the received
+        // message's grey is unreadable there (setSent()).
+        bool bookmarkSent=false;
 };
 
 //--------------------------------------------------------------------------
@@ -2902,7 +2906,8 @@ ChatMessageBottom::ChatMessageBottom(QWidget* parent)
     pimpl->seen->setVisible(false);
 
     // The bookmark mark (task-chat-message-bookmark.md): an outline glyph BEFORE the "edited" marker, hidden until the message is
-    // bookmarked. Tinted like the "seen" icon, by the ChatMessageBottom context of the theme.
+    // bookmarked. Tinted like the "seen" icon, by the ChatMessageBottom context of the theme; a sent message switches it to
+    // the ChatMessageBottomSent context in setSent().
     pimpl->bookmark=new WithRoundedImage(this);
     pimpl->bookmark->setObjectName("bookmark");
     pimpl->bookmark->image()->setSvgIcon(Style::instance().svgIconLocator().icon("ChatMessageBottom::bookmark",this));
@@ -3099,6 +3104,15 @@ void ChatMessageBottom::setSent(bool enable)
 
     Style::setStyleProperty(pimpl->time,"sent",enable);
     Style::setStyleProperty(pimpl->edited,"sent",enable);
+
+    // The bookmark glyph is an svg icon, not a QLabel, so the QSS [sent=...] rules above do not reach it: its colour comes from
+    // the icon context of the theme json. Swapped only on a change, setSent() is called on every content update.
+    if (pimpl->bookmarkSent!=enable)
+    {
+        pimpl->bookmarkSent=enable;
+        pimpl->bookmark->image()->setSvgIcon(Style::instance().svgIconLocator().icon(
+            enable ? "ChatMessageBottomSent::bookmark" : "ChatMessageBottom::bookmark",this));
+    }
 }
 
 /***************************ChatMessageAvatar*****************************/
