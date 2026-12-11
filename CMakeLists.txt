@@ -71,6 +71,7 @@ SET (HEADERS
     include/uise/desktop/utils/flowpack.hpp
     include/uise/desktop/utils/mimedatautils.hpp
     include/uise/desktop/utils/chatclipboard.hpp
+    include/uise/desktop/utils/chatgeometryprobe.hpp
     include/uise/desktop/utils/folderupload.hpp
     include/uise/desktop/utils/dragsource.hpp
     include/uise/desktop/utils/listreorderdrop.hpp
@@ -350,6 +351,7 @@ SET (SOURCES
     src/directchildwidget.cpp
     src/mimedatautils.cpp
     src/chatclipboard.cpp
+    src/chatgeometryprobe.cpp
     src/folderupload.cpp
     src/filenamevalidator.cpp
     src/dragsource.cpp

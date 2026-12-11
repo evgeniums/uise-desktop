@@ -2453,11 +2453,23 @@ void ChatMessagesView<BaseMessageT,Traits>::auditGeometry()
         return;
     }
 
+    // Heartbeat: while the view is shown, check again every 2 s even if nothing triggers it. A
+    // height change can arrive without any of the triggers of scheduleGeometryAudit() (an async
+    // file/voice update), and a bubble clipped that way stayed clipped until a resize. Any trigger
+    // still restarts the timer at 300 ms; a hidden view stops the heartbeat by the return above,
+    // and showEvent() starts it again. Cheap: a few comparisons per row on screen.
+    auto armHeartbeat=[this]()
+    {
+        constexpr int HeartbeatMs=2000;
+        m_geometryAuditTimer->shot(HeartbeatMs,[this](){auditGeometry();},true);
+    };
+
     auto* first=m_listView->firstViewportItem();
     auto* last=m_listView->lastViewportItem();
     if (first==nullptr || last==nullptr)
     {
         m_geometryAuditStreak=0;
+        armHeartbeat();
         return;
     }
 
@@ -2509,6 +2521,7 @@ void ChatMessagesView<BaseMessageT,Traits>::auditGeometry()
     if (problems.empty())
     {
         m_geometryAuditStreak=0;
+        armHeartbeat();
         return;
     }
 
@@ -2520,6 +2533,38 @@ void ChatMessagesView<BaseMessageT,Traits>::auditGeometry()
             continue;
         }
         problem.row->repairGeometry();
+
+        // The soft repair re-negotiates at the SAME width, which keeps whatever a section cached
+        // for that width. Resizing the window is what users found to fix a clipped file/voice
+        // bubble, so if the row is still wrong, do what a resize does: negotiate at another width
+        // and back. It may flicker once, which is better than a bubble that stays cut off.
+        // Only for a finding inside the bubble: the bubble is resized synchronously, so one that
+        // is still there is real, while the row and its frames may take one more event-loop turn
+        // to follow (the verification pass below sees them).
+        auto bubbleStillWrong=[](const QString& finding)
+        {
+            return finding.startsWith(QLatin1String("bubble-short"))
+                   || finding.startsWith(QLatin1String("bottom-row-out"))
+                   || finding.startsWith(QLatin1String("content-clipped"));
+        };
+        QString hardRepair;
+        if (!problem.row.isNull() && problem.row->content()!=nullptr
+            && bubbleStillWrong(problem.row->checkGeometry()))
+        {
+            const auto width=messageContentWidth();
+            problem.row->content()->updateBubbleWidth(width-1);
+            problem.row->content()->updateBubbleWidth(width);
+            problem.row->repairGeometry();
+            const auto after=problem.row->checkGeometry();
+            hardRepair=after.isEmpty()
+                ? QStringLiteral(" [soft repair failed, hard repair fixed it]")
+                : QStringLiteral(" [soft and hard repairs failed, still: %1]").arg(after);
+        }
+        if (problem.row.isNull())
+        {
+            continue;
+        }
+
         if (m_geometryReported.size()>64)
         {
             m_geometryReported.clear();
@@ -2536,7 +2581,7 @@ void ChatMessagesView<BaseMessageT,Traits>::auditGeometry()
         if (m_geometryReportTimes.size()<5)
         {
             m_geometryReportTimes.push_back(now);
-            auto text=QStringLiteral("chat message geometry repaired by the delayed audit: ")+problem.description;
+            auto text=QStringLiteral("chat message geometry repaired by the delayed audit: ")+problem.description+hardRepair;
             if (m_geometryRepairCb)
             {
                 m_geometryRepairCb(text);
@@ -2556,6 +2601,10 @@ void ChatMessagesView<BaseMessageT,Traits>::auditGeometry()
     if (++m_geometryAuditStreak<=MaxAuditStreak)
     {
         scheduleGeometryAudit();
+    }
+    else
+    {
+        armHeartbeat();
     }
 }
 

@@ -52,6 +52,7 @@ You may select, at your option, one of the above-listed licenses.
 #include <uise/desktop/icontextbutton.hpp>
 #include <uise/desktop/checkbox.hpp>
 #include <uise/desktop/utils/singleshottimer.hpp>
+#include <uise/desktop/utils/chatgeometryprobe.hpp>
 #include <uise/desktop/chatmessage.hpp>
 
 // Written as the literal namespace, not the UISE_DESKTOP_NAMESPACE_BEGIN macro: lupdate cannot expand a macro-opened
@@ -2618,6 +2619,16 @@ QString ChatMessage::checkGeometry() const
         && b->geometry().bottom()>c->rect().bottom()+Tolerance)
     {
         return describe("bottom-row-out");
+    }
+
+    // The checks above and below compare each layer with its OWN cached size hint. A stale hint
+    // that every layer agrees with passes all of them while the content is still cut off (file and
+    // voice bubbles seen clipped on macOS, 2026-12-11), so look at the actual geometry of the
+    // content too. The time chip of a transparent bubble overhangs on purpose, see above.
+    auto clipped=findClippedContent(c,(b!=nullptr && c->isBubbleTransparent()) ? b : nullptr,Tolerance);
+    if (!clipped.isEmpty())
+    {
+        return describe("content-clipped")+QStringLiteral(" | ")+clipped;
     }
 
     // The bubble is bottom-aligned in its wrapper (ChatMessageContentWrapper::applyContentPosition()),
