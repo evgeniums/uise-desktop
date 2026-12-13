@@ -6,3 +6,11 @@ uise--CircleBusy #sample {
 color: #FFFFFF;
 background-color: #999999;
 }
+
+/* abstractdialog.qss greys every label of a dialog with `uise--AbstractDialog #dialogFrame QLabel`
+ * (1 id + 2 type names), which outranks the rule above (1 id + 1 type name): in a dialog the arc
+ * came out in the colour of the ring and the spinner looked static. Two ids lift it above.
+ * Keep in step with the rule above. */
+uise--AbstractDialog #dialogFrame uise--CircleBusy #sample {
+color: #FFFFFF;
+}
