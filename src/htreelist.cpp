@@ -52,7 +52,9 @@ class HTreeListWidget_p
 
         QWidget* listView=nullptr;
 
-        std::map<std::string,HTreeListItem*> items;
+        // Guarded pointers: onItemRemove() is not the only way a row can go away. A list view can destroy a row
+        // without reporting it (e.g. after its callbacks are reset, or when a row is destroyed from outside).
+        std::map<std::string,QPointer<HTreeListItem>> items;
 
         int maxItemWidth=HTreeList::DefaultMaxItemWidth;
 
@@ -72,12 +74,18 @@ void HTreeListWidget_p::updateMaxWidth()
 
     for (auto& it:items)
     {
-        maxItemWidth=std::max(maxItemWidth,it.second->sizeHint().width());
+        if (it.second)
+        {
+            maxItemWidth=std::max(maxItemWidth,it.second->sizeHint().width());
+        }
     }
 
     for (auto& it:items)
     {
-        it.second->setMaximumWidth(maxItemWidth);
+        if (it.second)
+        {
+            it.second->setMaximumWidth(maxItemWidth);
+        }
     }
 }
 
@@ -112,7 +120,7 @@ void HTreeListWidget::onItemInsert(HTreeListItem* item)
                 pimpl->nextNodeId = id;
                 for (auto& item1 : pimpl->items)
                 {
-                    if (item1.first!=id)
+                    if (item1.first!=id && item1.second)
                     {
                         item1.second->setSelected(false);
                     }
@@ -128,7 +136,10 @@ void HTreeListWidget::onItemInsert(HTreeListItem* item)
         pimpl->maxItemWidth=std::max(pimpl->maxItemWidth,item->sizeHint().width()+ItemExtraWidth);
         for (auto& it:pimpl->items)
         {
-            it.second->setMaximumWidth(pimpl->maxItemWidth);
+            if (it.second)
+            {
+                it.second->setMaximumWidth(pimpl->maxItemWidth);
+            }
         }
     }
 
@@ -239,7 +250,10 @@ void HTreeListWidget::updateNextNodeId()
     for (auto& it:pimpl->items)
     {
         auto item=it.second;
-        item->setSelected(item->uniqueId()==pimpl->nextNodeId);
+        if (item)
+        {
+            item->setSelected(item->uniqueId()==pimpl->nextNodeId);
+        }
     }
 }
 
@@ -256,7 +270,10 @@ QSize HTreeListWidget::sizeHint() const
         for (auto& it:pimpl->items)
         {
             auto item=it.second;
-            w=std::max(item->sizeHint().width(),w);
+            if (item)
+            {
+                w=std::max(item->sizeHint().width(),w);
+            }
         }
 
         sz.setWidth(w+margins.left()+margins.right());

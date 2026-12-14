@@ -29,6 +29,8 @@ You may select, at your option, one of the above-listed licenses.
 #include <algorithm>
 #include <cstddef>
 #include <limits>
+#include <set>
+#include <type_traits>
 
 #include <QApplication>
 #include <QResizeEvent>
@@ -1574,6 +1576,46 @@ void FlyweightListView_p<ItemT,OrderComparer,IdComparer>::insertContinuousItems(
     // fetched/loaded content, not a live append: never animated
     m_batchBulk=true;
 
+    // One item per id, the last one wins, as if the items were inserted one by one. A batch that
+    // names an id twice must not reach the passes below: the second copy replaces the first one in
+    // the container, which drops its widget, and the fallback pass at the bottom would then insert
+    // that dropped widget again. It is deleted on the next turn of the event loop without
+    // m_removeItemCb, so whoever tracks the items by the callbacks is left with a dangling pointer.
+    std::vector<bool> superseded(items.size(),false);
+    {
+        const auto& idIdx=itemIdx();
+        std::set<std::decay_t<decltype(items.front().id())>,IdComparer> ids(idIdx.key_comp());
+        for (size_t i=items.size();i-->0;)
+        {
+            superseded[i]=!ids.insert(items[i].id()).second;
+        }
+    }
+    std::vector<ItemT> batch;
+    batch.reserve(items.size());
+    for (size_t i=0;i<items.size();++i)
+    {
+        if (!superseded[i])
+        {
+            batch.push_back(items[i]);
+        }
+    }
+    for (size_t i=0;i<items.size();++i)
+    {
+        if (!superseded[i])
+        {
+            continue;
+        }
+        auto* widget=items[i].widget();
+        const bool kept=std::any_of(batch.begin(),batch.end(),[widget](const ItemT& item){return item.widget()==widget;});
+        // A widget that is already in the view is left there: inserting the winner removes it the usual way.
+        const auto& idIdx=itemIdx();
+        const auto current=idIdx.find(items[i].id());
+        if (!kept && (current==idIdx.end() || current->widget()!=widget))
+        {
+            ItemT::dropWidget(widget);
+        }
+    }
+
     // Insert every item into the sort-order/id container first, WITHOUT asking
     // insertItemToContainer() for an anchor widget yet (findAfterWidget=false). Computing the
     // anchor up front, at i==0, as this used to, is unsafe: a *later* iteration's dedup-by-id
@@ -1583,8 +1625,8 @@ void FlyweightListView_p<ItemT,OrderComparer,IdComparer>::insertContinuousItems(
     // the entire list" defect). Look the anchor up once, after every container mutation this
     // batch will make is already done.
     std::vector<QWidget*> widgets;
-    widgets.reserve(items.size());
-    for (const auto& item : items)
+    widgets.reserve(batch.size());
+    for (const auto& item : batch)
     {
         insertItemToContainer(item,false);
         widgets.push_back(item.widget());
@@ -1595,7 +1637,7 @@ void FlyweightListView_p<ItemT,OrderComparer,IdComparer>::insertContinuousItems(
 
     QWidget* afterWidget=nullptr;
     bool contiguous=false;
-    auto frontIdxIt=idx.find(items.front().id());
+    auto frontIdxIt=idx.find(batch.front().id());
     if (frontIdxIt!=idx.end())
     {
         auto orderIt=m_items.template project<0>(frontIdxIt);
@@ -1639,11 +1681,11 @@ void FlyweightListView_p<ItemT,OrderComparer,IdComparer>::insertContinuousItems(
         // anchor; it does not insert a duplicate.
         if (fwlvDebugEnabled())
         {
-            std::cerr << "CHAT-FWLV-DEBUG: insertContinuousItems() batch of " << items.size()
+            std::cerr << "CHAT-FWLV-DEBUG: insertContinuousItems() batch of " << batch.size()
                        << " items is not contiguous with the existing sort order, falling back "
                           "to per-item insert" << std::endl;
         }
-        for (const auto& item : items)
+        for (const auto& item : batch)
         {
             m_llist->insertWidgetAfter(item.widget(),insertItemToContainer(item,true));
         }

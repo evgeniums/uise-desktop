@@ -23,6 +23,11 @@ You may select, at your option, one of the above-listed licenses.
 
 /****************************************************************************/
 
+#include <map>
+#include <memory>
+
+#include <QPointer>
+
 #include <boost/test/unit_test.hpp>
 
 #include <uise/test/uise-testthread.hpp>
@@ -149,6 +154,73 @@ BOOST_AUTO_TEST_CASE(TestLoadUnderfilledStickEnd)
 
     UISE_TEST_CONTEXT("VerticalStickEndNoFlyweight") {FwlvTestContext::execSingleMode(handler,Qt::Vertical,Direction::END,false);}
     UISE_TEST_CONTEXT("HorizontalStickEndNoFlyweight") {FwlvTestContext::execSingleMode(handler,Qt::Horizontal,Direction::END,false);}
+}
+
+// A batch that names an id twice: the last item wins, the other widget is dropped, and whoever
+// tracks the items by the insert/remove callbacks holds no pointer to a deleted widget.
+BOOST_AUTO_TEST_CASE(TestInsertDuplicateIdsInBatch)
+{
+    auto handler=[](FwlvTestContext* ctx)
+    {
+        auto tracked=std::make_shared<std::map<size_t,QPointer<QWidget>>>();
+        ctx->view->setInsertItemCb(
+            [tracked](const HelloWorldItemWrapper* item)
+            {
+                (*tracked)[item->id()]=item->widget();
+            }
+        );
+        ctx->view->setRemoveItemCb(
+            [tracked](auto* widget)
+            {
+                for (auto it=tracked->begin();it!=tracked->end();++it)
+                {
+                    if (it->second.data()==widget)
+                    {
+                        tracked->erase(it);
+                        break;
+                    }
+                }
+            }
+        );
+
+        QPointer<HelloWorldItem> first=new HelloWorldItem(0,1);
+        QPointer<HelloWorldItem> other=new HelloWorldItem(1,2);
+        QPointer<HelloWorldItem> last=new HelloWorldItem(2,1);
+        ctx->view->loadItems({HelloWorldItemWrapper(first.data()),
+                              HelloWorldItemWrapper(other.data()),
+                              HelloWorldItemWrapper(last.data())});
+
+        QTimer::singleShot(FwlvTestContext::PlayStepPeriod,ctx->mainWindow,
+        [ctx,tracked,first,other,last]()
+        {
+            UISE_TEST_CHECK_EQUAL(ctx->view->itemCount(),2);
+            UISE_TEST_CHECK(first.isNull());
+            UISE_TEST_REQUIRE(!other.isNull());
+            UISE_TEST_REQUIRE(!last.isNull());
+            UISE_TEST_CHECK_EQUAL(tracked->size(),2);
+            UISE_TEST_CHECK((*tracked)[1].data()==last.data());
+            UISE_TEST_CHECK((*tracked)[2].data()==other.data());
+
+            // the same again over an item that is already in the view
+            QPointer<HelloWorldItem> replacement=new HelloWorldItem(2,1);
+            ctx->view->insertContinuousItems({HelloWorldItemWrapper(last.data()),
+                                              HelloWorldItemWrapper(replacement.data())});
+
+            QTimer::singleShot(FwlvTestContext::PlayStepPeriod,ctx->mainWindow,
+            [ctx,tracked,last,replacement]()
+            {
+                UISE_TEST_CHECK_EQUAL(ctx->view->itemCount(),2);
+                UISE_TEST_CHECK(last.isNull());
+                UISE_TEST_REQUIRE(!replacement.isNull());
+                UISE_TEST_CHECK_EQUAL(tracked->size(),2);
+                UISE_TEST_CHECK((*tracked)[1].data()==replacement.data());
+
+                ctx->endTestCase();
+            });
+        });
+    };
+
+    FwlvTestContext::execSingleMode(handler,Qt::Vertical,Direction::END,false);
 }
 
 BOOST_AUTO_TEST_SUITE_END()
