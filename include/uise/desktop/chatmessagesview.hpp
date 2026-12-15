@@ -88,6 +88,20 @@ class ChatMessagesViewItem : public BaseMessageT
             return m_msg;
         }
 
+        //! The date section of the row, set by ChatMessagesView::adjustMessageList() (chatSectionDates()): the later of the date of
+        //! the message and the section of the row above, so that the dates of a view never go back when the server's times and
+        //! the order of the rows disagree (around midnight). The date separator, the click on it and the floating date use it.
+        void setSectionDate(const QDate& date)
+        {
+            m_sectionDate=date;
+        }
+
+        //! The date section of the row; the date of the message itself while none is set.
+        QDate sectionDate() const
+        {
+            return m_sectionDate.isValid() ? m_sectionDate : m_msg->dateTime().date();
+        }
+
         void setDateSeparatorVisible(bool enable, bool withYear=false);
 
         bool isDateSeparatorVisible() const
@@ -151,6 +165,7 @@ class ChatMessagesViewItem : public BaseMessageT
 
         AbstractChatMessage* m_ui;
         BaseMessageT* m_msg;
+        QDate m_sectionDate;
         bool m_dtSepVisible=false;
         bool m_unreadSepVisible=false;
         bool m_boundarySepVisible=false;

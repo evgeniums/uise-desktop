@@ -41,6 +41,7 @@ You may select, at your option, one of the above-listed licenses.
 
 #include <uise/desktop/chatmessage.hpp>
 #include <uise/desktop/chatmessagesview.hpp>
+#include <uise/desktop/chatsectiondates.hpp>
 #include <uise/desktop/ipp/flyweightlistview.ipp>
 
 // Written as the literal namespace, not the UISE_DESKTOP_NAMESPACE_BEGIN macro: lupdate cannot expand a macro-opened
@@ -103,7 +104,7 @@ void ChatMessagesViewItem<BaseMessageT,Traits>::setDateSeparatorVisible(bool ena
                 {
                     return;
                 }
-                m_dateSectionClickedCb(m_msg->dateTime().date(),
+                m_dateSectionClickedCb(sectionDate(),
                                        pill->mapToGlobal(QPoint{0,pill->height()}));
             }
         );
@@ -112,7 +113,7 @@ void ChatMessagesViewItem<BaseMessageT,Traits>::setDateSeparatorVisible(bool ena
     // adjustMessageList() re-applies this to every loaded row on every pass; skip the widget
     // writes (setText relayouts the pill) when nothing changed. isHidden() is the explicit
     // show/hide state, so a section that was never shown (fresh, or hidden) still gets applied.
-    const auto label=chatDateLabel(m_msg->dateTime(),withYear);
+    const auto label=chatDateLabel(QDateTime{sectionDate(),QTime{0,0}},withYear);
     if (!dateSection->isHidden()==enable && dateSection->text()==label)
     {
         return;
@@ -739,6 +740,17 @@ void ChatMessagesView<BaseMessageT,Traits>::adjustMessageList(std::vector<Messag
             startReached
         );
 
+    // The date sections of the rows: the dates never go back, see chatSectionDates()
+    const auto sections=chatSectionDates(
+        messages.size(),
+        [&messages](size_t index)
+        {
+            return messages[index]->msg()->dateTime().date();
+        },
+        startReached,
+        QDate::currentDate()
+    );
+
     bool hasUnreadSep=false;
     bool prevLastInBatch=startReached;
     for (size_t i=0;i<messages.size();i++)
@@ -746,22 +758,9 @@ void ChatMessagesView<BaseMessageT,Traits>::adjustMessageList(std::vector<Messag
         auto msg=messages[i];
 
         // add date separator
-        auto dt=msg->msg()->dateTime();
-        bool dateVisible=false;
-        bool withYear=false;
-        if (i==0)
-        {
-            auto current=QDateTime::currentDateTime().date();
-            dateVisible=startReached;
-            withYear=dt.date().year()!=current.year();
-        }
-        else
-        {
-            auto prevDt=messages[i-1]->msg()->dateTime();
-            dateVisible=prevDt.date()!=dt.date();
-            withYear=prevDt.date().year() != dt.date().year();
-        }
-        msg->setDateSeparatorVisible(dateVisible,withYear);
+        const auto& section=sections[i];
+        msg->setSectionDate(section.date);
+        msg->setDateSeparatorVisible(section.separator,section.withYear);
 
         // update unread separator
         if (!hasUnreadSep && msg->isUnread() && i<(messages.size()-1))
@@ -2306,7 +2305,13 @@ void ChatMessagesView<BaseMessageT,Traits>::updateDateSubtitleText()
         return;
     }
 
+    // the section date of the row, not its own date: a row of an earlier date inside a later section reads as that section
     auto dt=item->item()->msg()->dateTime();
+    const auto sectionDate=item->item()->sectionDate();
+    if (sectionDate.isValid() && sectionDate!=dt.date())
+    {
+        dt=QDateTime{sectionDate,dt.time()};
+    }
     bool withYear=dt.date().year()!=QDate::currentDate().year();
     m_dateSubtitle->setDateTime(dt,withYear);
 }
