@@ -825,7 +825,7 @@ void ChatMessagesView<BaseMessageT,Traits>::adjustMessageList(std::vector<Messag
         if (!lastInBatch)
         {
             auto* next=messages[i+1]->msg();
-            lastInBatch=!msg->msg()->sameSender(next) || batchGapExceeded(dt,next->dateTime());
+            lastInBatch=!msg->msg()->sameSender(next) || batchGapExceeded(msg->msg()->dateTime(),next->dateTime());
         }
         msg->ui()->setLastInBatch(lastInBatch);
 
